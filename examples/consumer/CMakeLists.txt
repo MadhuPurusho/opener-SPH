@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.21)
+project(ImpactConsumer LANGUAGES CXX)
+find_package(Impact CONFIG REQUIRED)
+add_executable(custom-experiment main.cpp)
+target_link_libraries(custom-experiment PRIVATE Impact::impact)
