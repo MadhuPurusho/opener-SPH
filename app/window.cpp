@@ -126,13 +126,13 @@ void Window::setupUi() {
     auto* sidebar=new QFrame;sidebar->setObjectName("sidebar");sidebar->setFixedWidth(290);auto* side=new QVBoxLayout(sidebar);side->setContentsMargins(0,0,0,0);
     auto* scroll=new QScrollArea;scroll->setWidgetResizable(true);scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     auto* controls=new QWidget;controls->setStyleSheet("background:#131e27;");auto* settings=new QVBoxLayout(controls);settings->setContentsMargins(18,10,18,16);settings->setSpacing(7);
-    heading(settings,"01  EXPERIMENT");scenario_=new QComboBox;scenario_->addItems({"Basalt impact","Grazing encounter","Binary orbit"});settings->addWidget(scenario_);
+    heading(settings,"01  EXPERIMENT");scenario_=new QComboBox;scenario_->addItems({"Basalt impact","Grazing encounter","Binary orbit","Slow accretion"});settings->addWidget(scenario_);
     auto* description=label("Uniform spheres in their center-of-mass frame.","subtle");description->setWordWrap(true);settings->addWidget(description);
     heading(settings,"02  INITIAL CONDITIONS");auto* initial=form(settings);
     count_=new QSpinBox;count_->setRange(32,2000000);count_->setSingleStep(500);count_->setValue(2000);count_->setGroupSeparatorShown(true);
     count_->setToolTip("Approximate target particle count. Actual count follows the lattice; the impactor adds particles.");
     radius_=spin(1,10000,100,1," km");ratio_=spin(0.1,1,0.5,2);ratio_->setSingleStep(0.05);
-    speed_=spin(0,50,3,2," km/s");speed_->setSingleStep(0.25);offset_=spin(0,1,0.25,2);offset_->setSingleStep(0.05);
+    speed_=spin(0,50,3,3," km/s");speed_->setSingleStep(0.25);offset_=spin(0,1,0.25,2);offset_->setSingleStep(0.05);
     offset_->setToolTip("Initial transverse offset divided by the sum of body radii; gravitational focusing can change the contact geometry.");
     material_=new QComboBox;material_->addItems({"Tillotson basalt","Ideal gas"});
     initial->addRow("Target particles",count_);initial->addRow("Target radius",radius_);initial->addRow("Radius ratio",ratio_);
@@ -185,7 +185,7 @@ void Window::setupUi() {
     auto* exportAction=file->addAction("Export snapshot…");connect(exportAction,&QAction::triggered,this,[this]{exportSnapshot();});
     file->addSeparator();auto* quit=file->addAction("Quit");quit->setShortcut(QKeySequence::Quit);connect(quit,&QAction::triggered,this,&QWidget::close);
     auto* help=menuBar()->addMenu("Help");auto* about=help->addAction("About the model");connect(about,&QAction::triggered,this,[this]{
-        QMessageBox::information(this,"Model scope","Impact Lab " IMPACT_VERSION "\n\n3D fixed-h density–energy SPH, Monaghan viscosity, Plummer-softened gravity, and a second-order predictor/corrector.\n\nBasalt uses a strengthless Tillotson EOS. Initial spheres are unrelaxed. No solid strength, fracture, porosity, or adaptive resolution is modeled.\n\nUse convergence studies and benchmark validation before quantitative impact research. See docs/numerics.md in the source workspace.");});
+        QMessageBox::information(this,"Model scope","Impact Lab " IMPACT_VERSION "\n\n3D fixed-h density–energy SPH, Monaghan viscosity, and Plummer-softened gravity.\n\nBasalt uses the Tillotson EOS with optional elastic shear and yielding. Initial spheres are unrelaxed. The model has no explicit fracture, porosity, or adaptive resolution.\n\nUse convergence studies and benchmark validation before quantitative impact research. See docs/numerics.md in the source workspace.");});
     connect(build,&QPushButton::clicked,this,[this]{rebuild();});connect(save,&QPushButton::clicked,this,[this]{saveConfig();});
     connect(play_,&QPushButton::clicked,this,[this]{setRunning(!running_);});connect(step_,&QPushButton::clicked,this,[this]{if(!running_)startStep();});
     connect(resetButton,&QPushButton::clicked,this,[this]{reset();});connect(fit,&QPushButton::clicked,viewport_,[this]{viewport_->home();});
@@ -200,7 +200,7 @@ void Window::setupUi() {
         .arg(qulonglong(p.id)).arg(p.body).arg(scientific(p.density),scientific(p.pressure),scientific(p.internalEnergy),scientific(p.mass)));};
 }
 void Window::setFields(const Experiment& e) {
-    scenario_->setCurrentIndex(e.scenario.name=="orbit"?2:e.scenario.name=="grazing"?1:0);
+    scenario_->setCurrentIndex(e.scenario.name=="accretion"?3:e.scenario.name=="orbit"?2:e.scenario.name=="grazing"?1:0);
     count_->setValue(int(e.scenario.targetParticles));radius_->setValue(e.scenario.targetRadius/1000);ratio_->setValue(e.scenario.radiusRatio);
     speed_->setValue(e.scenario.impactSpeed/1000);offset_->setValue(e.scenario.impactParameter);material_->setCurrentIndex(e.scenario.material==Material::Basalt?0:1);
     gravity_->setCurrentIndex(e.solver.gravity==GravityMode::Tree?0:e.solver.gravity==GravityMode::Direct?1:2);dt_->setValue(e.solver.maxTimeStep);cfl_->setValue(e.solver.cfl);
@@ -211,7 +211,7 @@ void Window::setFields(const Experiment& e) {
 void Window::rebuild() {
     try {
         setRunning(false);harvest(true);stopRecording();
-        const std::string name=scenario_->currentIndex()==2?"orbit":scenario_->currentIndex()==1?"grazing":"impact";
+        const std::string name=scenario_->currentIndex()==3?"accretion":scenario_->currentIndex()==2?"orbit":scenario_->currentIndex()==1?"grazing":"impact";
         // Preserve file-only settings for the current scenario; preset selection starts from that preset.
         Experiment next=experiment_.scenario.name==name?experiment_:preset(name);
         const bool scaleChanged=next.scenario.targetParticles!=std::size_t(count_->value())||next.scenario.targetRadius!=radius_->value()*1000;

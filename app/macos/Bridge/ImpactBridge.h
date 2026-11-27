@@ -16,10 +16,11 @@ typedef struct ImpactBridgeError {
 } ImpactBridgeError;
 
 typedef struct ImpactExperimentSettings {
-    uint32_t preset;   // 0 impact, 1 grazing, 2 orbit
+    uint32_t preset;   // 0 impact, 1 grazing, 2 orbit, 3 accretion
     uint32_t material; // 0 basalt, 1 ideal gas
     uint32_t gravity;  // 0 tree, 1 direct, 2 off
     bool hydrodynamics;
+    bool solidStrength;
     uint64_t targetParticles;
     double targetRadius;
     double radiusRatio;
@@ -40,6 +41,14 @@ typedef struct ImpactExperimentSettings {
     double maxTimeStep;
     double minTimeStep;
 } ImpactExperimentSettings;
+
+typedef struct ImpactSceneBody {
+    uint32_t id;
+    bool pointMass;
+    double radius;
+    double x, y, z;
+    double vx, vy, vz;
+} ImpactSceneBody;
 
 typedef struct ImpactRenderParticle {
     uint64_t id;
@@ -84,6 +93,7 @@ typedef struct ImpactFrameInfo {
     double viscosityBeta;
     uint32_t gravity;
     bool hydrodynamics;
+    bool solidStrength;
 } ImpactFrameInfo;
 
 // Every engine operation must run serially on the caller's worker.
@@ -94,6 +104,12 @@ void impact_engine_destroy(ImpactEngine *engine);
 
 bool impact_experiment_preset(uint32_t preset, ImpactExperimentSettings *settings, ImpactBridgeError *error);
 bool impact_engine_build(ImpactEngine *engine, ImpactExperimentSettings settings, ImpactBridgeError *error);
+bool impact_engine_build_scene(ImpactEngine *engine, ImpactExperimentSettings settings,
+                               const ImpactSceneBody *bodies, size_t count, ImpactBridgeError *error);
+// A named preset always has two objects. Writes exactly two entries on success.
+bool impact_experiment_preset_bodies(ImpactExperimentSettings settings, ImpactSceneBody *bodies);
+size_t impact_engine_scene_body_count(const ImpactEngine *engine);
+size_t impact_engine_copy_scene_bodies(const ImpactEngine *engine, ImpactSceneBody *bodies, size_t capacity);
 bool impact_engine_open_experiment(ImpactEngine *engine, const char *path, ImpactBridgeError *error);
 bool impact_engine_open_checkpoint(ImpactEngine *engine, const char *path, ImpactBridgeError *error);
 bool impact_engine_reset(ImpactEngine *engine, ImpactBridgeError *error);

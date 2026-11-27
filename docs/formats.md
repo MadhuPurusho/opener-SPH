@@ -6,7 +6,7 @@
 
 | Key | Meaning / default for impact |
 | --- | --- |
-| `scenario` | `impact`, `grazing`, or `orbit` |
+| `scenario` | `impact`, `grazing`, `orbit`, or `accretion` |
 | `target_particles` | Approximate target lattice count, 2000; allowed 32–2,000,000 |
 | `target_radius` | Target radius, 100000 m |
 | `radius_ratio` | Impactor radius / target radius, 0.5; greater than 0, at most 1 |
@@ -17,6 +17,7 @@
 | `internal_energy` | Uniform initial specific internal energy, 10000 J/kg |
 | `material` | `basalt` or `gas` |
 | `hydrodynamics` | `true` or `false` |
+| `solid_strength` | Enable elastic shear and yielding for basalt. Defaults to `false` when omitted from older files. |
 | `gravity` | `tree`, `direct`, or `none` |
 | `G` | 6.67430e-11 m³/(kg s²) |
 | `h` | Fixed smoothing length, derived as 1.2 lattice spacings |
@@ -29,6 +30,8 @@
 | `max_dt`, `min_dt` | Maximum 0.5 s; minimum 1e-12 s |
 
 The grazing preset changes the initial impact parameter to 0.75. Orbit disables hydrodynamics, uses direct gravity, ε=1000 m, and max_dt=5 s. Orbit requires nonzero gravity. Very small impactors are rejected if the lattice cannot resolve their radius.
+
+Custom scenes store one `body.<id>` line per object. The value is eight space separated fields: radius, X/Y/Z position, X/Y/Z velocity, and a `true` or `false` point mass flag. These lines replace the preset geometry. Positions and velocities use the supplied reference frame. For spheres, `target_particles` is the approximate lattice count for the largest sphere. All spheres share the configured material, density, and initial specific energy. Point masses require hydrodynamics to be off, and their radius and scene density determine mass.
 
 ## Run directories
 
@@ -52,18 +55,18 @@ VTK uses numeric scalar arrays for identifiers; the generated IDs are well withi
 
 ## Checkpoints
 
-Version 1 is a text format:
+Version 2 is a text format:
 
 ```text
-IMPACT_CHECKPOINT 1
-<13 solver key=value settings>
+IMPACT_CHECKPOINT 2
+<14 solver key=value settings>
 STATE
 <time> <accepted step count> <particle count>
-<id> <body> <material> <mass> <u> <x> <y> <z> <vx> <vy> <vz>
+<id> <body> <material> <mass> <u> <x> <y> <z> <vx> <vy> <vz> <Sxx> <Syy> <Szz> <Sxy> <Sxz> <Syz>
 ...
 ```
 
-It stores the complete evolving particle state and solver settings. Derived density, force, pressure, and sound speed are deterministically recomputed on load. Initial-condition generator parameters are separate, because arbitrary library-created particles may not come from a sphere preset. Last-step `dt`, cumulative rejected-trial count, camera state, plotted history, and energy-reference baseline are diagnostic/UI values and restart from zero/new reference.
+It stores the evolving particle state and solver settings. Version 1 checkpoints load with solid strength off and zero shear stress. Derived density, force, pressure, and sound speed are deterministically recomputed on load. Initial-condition generator parameters are separate, because arbitrary library-created particles may not come from a sphere preset. Last-step `dt`, cumulative rejected-trial count, camera state, plotted history, and energy-reference baseline are diagnostic/UI values and restart from zero/new reference.
 
 Checkpoint writes first complete a sibling `.tmp` file, then rename it into place. Replacement is atomic on POSIX filesystems with normal same-filesystem rename semantics; the Windows implementation removes the previous checkpoint before rename and does not provide that guarantee. I/O failures propagate as errors. Nonempty output directories are rejected; there is no multi-process locking, so multiple writers must not share a run directory.
 

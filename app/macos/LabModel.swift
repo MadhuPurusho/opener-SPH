@@ -4,7 +4,7 @@ import Observation
 import UniformTypeIdentifiers
 
 enum Encounter: UInt32, CaseIterable, Identifiable {
-    case impact, grazing, orbit
+    case impact, grazing, orbit, accretion
 
     var id: Self { self }
 
@@ -13,6 +13,7 @@ enum Encounter: UInt32, CaseIterable, Identifiable {
         case .impact: "Basalt Impact"
         case .grazing: "Grazing Encounter"
         case .orbit: "Binary Orbit"
+        case .accretion: "Slow Accretion"
         }
     }
 
@@ -21,14 +22,16 @@ enum Encounter: UInt32, CaseIterable, Identifiable {
         case .impact: "burst"
         case .grazing: "arrow.turn.up.right"
         case .orbit: "circle.circle"
+        case .accretion: "circle.dotted.circle"
         }
     }
 
     var summary: String {
         switch self {
-        case .impact: "A glancing collision of two strengthless bodies."
+        case .impact: "A high speed collision between two basalt bodies."
         case .grazing: "A wider offset between the colliding bodies."
         case .orbit: "Two point masses in circular orbit."
+        case .accretion: "A slow, gravitationally bound collision. Run past contact to watch material settle."
         }
     }
 }
@@ -53,6 +56,22 @@ enum SnapshotFormat: UInt32, CaseIterable {
     }
 }
 
+enum RenderCadence: Int, CaseIterable {
+    case automatic = 0
+    case everyStep = 1
+    case everySecondStep = 2
+    case everyThirdStep = 3
+    case everyFourthStep = 4
+
+    var title: String {
+        switch self {
+        case .automatic: "Automatic"
+        case .everyStep: "Every step"
+        default: "Every \(rawValue) steps"
+        }
+    }
+}
+
 enum InspectorPage: String, CaseIterable, Identifiable {
     case setup = "Setup"
     case diagnostics = "Diagnostics"
@@ -71,6 +90,7 @@ struct LabFrame: Sendable {
     let info: ImpactFrameInfo
     let particles: [ViewportParticle]
     let settings: ImpactExperimentSettings
+    let sceneBodies: [ImpactSceneBody]
     let hasExperiment: Bool
     let isRecording: Bool
 }
@@ -129,6 +149,10 @@ actor LabWorker {
         }
         return LabFrame(
             info: info, particles: particles, settings: impact_engine_settings(engine),
+            sceneBodies: [ImpactSceneBody](unsafeUninitializedCapacity: impact_engine_scene_body_count(engine)) {
+                buffer, count in
+                count = impact_engine_copy_scene_bodies(engine, buffer.baseAddress, buffer.count)
+            },
             hasExperiment: impact_engine_has_experiment(engine), isRecording: impact_engine_is_recording(engine)
         )
     }
@@ -138,9 +162,13 @@ actor LabWorker {
         return impact_engine_is_recording(engine.raw)
     }
 
-    func build(_ settings: ImpactExperimentSettings) throws -> LabFrame {
+    func build(_ settings: ImpactExperimentSettings, bodies: [ImpactSceneBody]) throws -> LabFrame {
         var error = ImpactBridgeError()
-        guard impact_engine_build(try getEngine(), settings, &error) else { throw LabFailure(&error) }
+        let engine = try getEngine()
+        let built = bodies.isEmpty ? impact_engine_build(engine, settings, &error) : bodies.withUnsafeBufferPointer {
+            impact_engine_build_scene(engine, settings, $0.baseAddress, $0.count, &error)
+        }
+        guard built else { throw LabFailure(&error) }
         return try frame()
     }
 
@@ -164,13 +192,19 @@ actor LabWorker {
         return try frame()
     }
 
-    func advance(continuous: Bool = false) throws -> LabFrame {
+    func advance(cadence: RenderCadence = .everyStep,
+                 shouldContinue: @MainActor @Sendable () -> Bool = { true }) async throws -> LabFrame {
         let engine = try getEngine()
+        let automatic = cadence == .automatic
         let deadline = ContinuousClock.now + .milliseconds(24)
         var error = ImpactBridgeError()
-        for _ in 0..<(continuous ? 16 : 1) {
+        let steps = automatic ? 16 : cadence.rawValue
+        for index in 0..<steps {
+            if index > 0 {
+                if automatic && ContinuousClock.now >= deadline { break }
+                if !(await shouldContinue()) { break }
+            }
             guard impact_engine_step(engine, &error) else { throw LabFailure(&error) }
-            if ContinuousClock.now >= deadline { break }
         }
         return try frame()
     }
@@ -226,6 +260,8 @@ final class LabModel {
     private(set) var feedback: String?
     private(set) var hasDraftEdits = false
     private(set) var draft = ImpactExperimentSettings()
+    private(set) var draftBodies: [ImpactSceneBody] = []
+    private(set) var selectedBodyID: UInt32?
     var issue: LabFailure?
     var panelOpen = false
     var inspectorVisible = true
@@ -233,6 +269,13 @@ final class LabModel {
     var colorField = ParticleColorField.body
     var logarithmic = false
     var showTrails = true
+    var showGrid = true
+    var rendering = ParticleRendering.surface
+    var renderCadence = RenderCadence.automatic
+    var showImpactHeat = true
+    var liquidFallback = false
+    var bodyTextures: [UInt32: PlanetTexture] = [:]
+    private(set) var movie: ViewportMovie?
     var pointScale = 1.0
     var selectedID: UInt64?
     var lookupID = ""
@@ -244,8 +287,38 @@ final class LabModel {
     var canRun: Bool { frame != nil && operation == nil && !panelOpen && (!waitingForStep || running) }
     var canStep: Bool { canRun && !running }
     var canUseFiles: Bool { operation == nil && !panelOpen }
-    var needsFinalization: Bool { isRecording || runTask != nil || operationTask != nil }
+    var canReplaceScene: Bool { canUseFiles && movie == nil }
+    var needsFinalization: Bool { isRecording || movie != nil || runTask != nil || operationTask != nil }
     var hasExperiment: Bool { frame?.hasExperiment == true }
+    var hasLatticeObjects: Bool {
+        draftBodies.isEmpty ? encounter != .orbit : draftBodies.contains { !$0.pointMass }
+    }
+    var allowsHydrodynamics: Bool {
+        draftBodies.isEmpty ? encounter != .orbit : !draftBodies.contains { $0.pointMass }
+    }
+    var objects: [ImpactSceneBody] {
+        if !draftBodies.isEmpty { return draftBodies }
+        var bodies = Array(repeating: ImpactSceneBody(), count: 2)
+        let resolved = bodies.withUnsafeMutableBufferPointer {
+            impact_experiment_preset_bodies(draft, $0.baseAddress)
+        }
+        return resolved ? bodies : []
+    }
+    var selectedBody: ImpactSceneBody? { objects.first { $0.id == selectedBodyID } }
+    var contactEscapeSpeed: Double? {
+        let bodies = objects
+        guard draft.gravity != 2, bodies.count == 2, bodies.allSatisfy({ !$0.pointMass }) else { return nil }
+        let first = bodies[0].radius, second = bodies[1].radius
+        // Use the smooth-sphere mass estimate for the two initial bodies.
+        let mass = (4 * Double.pi / 3) * draft.density * (pow(first, 3) + pow(second, 3))
+        let speed = sqrt(2 * draft.gravitationalConstant * mass / hypot(first + second, draft.softening))
+        return speed.isFinite && speed > 0 ? speed : nil
+    }
+    var visibleSelection: UInt32? {
+        guard let id = selectedBodyID, let frame, frame.hasExperiment else { return nil }
+        let exists = frame.sceneBodies.isEmpty ? id < 2 : frame.sceneBodies.contains { $0.id == id }
+        return exists ? id : nil
+    }
 
     var selectedParticle: ViewportParticle? {
         guard let selectedID else { return nil }
@@ -257,6 +330,7 @@ final class LabModel {
         perform("Preparing the encounter") { [self] in
             let initial = try await worker.frame()
             draft = initial.settings
+            draftBodies = initial.sceneBodies
             publish(initial, startingNewRun: true)
         }
     }
@@ -269,6 +343,8 @@ final class LabModel {
             return
         }
         draft = settings
+        draftBodies = []
+        selectedBodyID = nil
         hasDraftEdits = true
         inspectorPage = .setup
         inspectorVisible = true
@@ -280,34 +356,91 @@ final class LabModel {
     }
 
     func matchLatticeResolution() {
-        guard draft.targetParticles > 0, draft.targetRadius > 0 else { return }
-        let spacing = pow(4 * Double.pi / (3 * Double(draft.targetParticles)), 1.0 / 3) * draft.targetRadius
+        let radius = draftBodies.filter { !$0.pointMass }.map(\.radius).max() ?? draft.targetRadius
+        guard draft.targetParticles > 0, radius > 0 else { return }
+        let spacing = cbrt(4 * Double.pi / (3 * Double(draft.targetParticles))) * radius
         draft.smoothingLength = 1.2 * spacing
-        if encounter != .orbit { draft.softening = 0.5 * draft.smoothingLength }
+        if hasLatticeObjects { draft.softening = 0.5 * draft.smoothingLength }
         hasDraftEdits = true
     }
 
     func revertDraft() {
         if let frame {
             draft = frame.settings
+            draftBodies = frame.sceneBodies
+            selectedBodyID = nil
             hasDraftEdits = false
         }
     }
 
     func build() {
+        guard canReplaceScene else { return }
         let settings = draft
+        let bodies = draftBodies
+        let selection = selectedBodyID
         perform("Building initial conditions") { [self] in
-            let next = try await worker.build(settings)
-            activeName = Encounter(rawValue: settings.preset)?.title ?? "Experiment"
+            let next = try await worker.build(settings, bodies: bodies)
+            activeName = bodies.isEmpty ? (Encounter(rawValue: settings.preset)?.title ?? "Experiment") : "Custom Encounter"
             sourceName = "Built in Impact Lab"
             draft = next.settings
+            draftBodies = next.sceneBodies
+            let bodyIDs = Set(next.sceneBodies.isEmpty ? [0, 1] : next.sceneBodies.map(\.id))
+            bodyTextures = bodyTextures.filter { bodyIDs.contains($0.key) }
             hasDraftEdits = false
             publish(next, startingNewRun: true)
+            if let selection { selectBody(selection) }
         }
     }
 
+    func selectBody(_ id: UInt32?) {
+        selectedBodyID = id.flatMap { id in objects.contains { $0.id == id } ? id : nil }
+        select(nil)
+        inspectorPage = .setup
+        inspectorVisible = true
+    }
+
+    func pickBody(_ particleID: UInt64?) {
+        guard let particleID else { selectBody(nil); return }
+        guard let particle = frame?.particles.first(where: { $0.id == particleID }) else { return }
+        if hasExperiment {
+            selectBody(particle.body)
+        } else {
+            select(particleID)
+        }
+    }
+
+    func updateBody(_ edit: (inout ImpactSceneBody) -> Void) {
+        var bodies = objects
+        guard let index = bodies.firstIndex(where: { $0.id == selectedBodyID }) else { return }
+        edit(&bodies[index])
+        draftBodies = bodies
+        hasDraftEdits = true
+    }
+
+    func addBody() {
+        var bodies = objects
+        guard hasExperiment, !bodies.isEmpty, bodies.count < 64 else { return }
+        let occupied = Set(bodies.map(\.id) + (frame?.sceneBodies.map(\.id) ?? []) + [0, 1])
+        guard let id = (UInt32(2)...UInt32(129)).first(where: { !occupied.contains($0) }) else { return }
+        let radius = (bodies.map(\.radius).max() ?? draft.targetRadius) * 0.4
+        let rightEdge = bodies.map { $0.x + $0.radius }.max() ?? 0
+        bodies.append(ImpactSceneBody(id: id, pointMass: !hasLatticeObjects, radius: radius,
+                                     x: rightEdge + 2 * radius, y: 0, z: 0, vx: 0, vy: 0, vz: 0))
+        draftBodies = bodies
+        hasDraftEdits = true
+        selectBody(id)
+    }
+
+    func removeSelectedBody() {
+        let bodies = objects
+        guard hasExperiment, bodies.count > 1, let selectedBodyID else { return }
+        draftBodies = bodies.filter { $0.id != selectedBodyID }
+        hasDraftEdits = true
+        selectBody(nil)
+    }
+
     func reset() {
-        guard frame != nil else { return }
+        guard frame != nil, canReplaceScene else { return }
         perform("Resetting to the starting state") { [self] in
             let next = try await worker.reset()
             publish(next, startingNewRun: true)
@@ -330,7 +463,8 @@ final class LabModel {
             }
             do {
                 while running {
-                    publish(try await worker.advance(continuous: true))
+                    let next = try await worker.advance(cadence: renderCadence) { [self] in running }
+                    publish(next)
                     if running { try await Task.sleep(for: .milliseconds(10)) }
                 }
             } catch {
@@ -353,6 +487,7 @@ final class LabModel {
         lookupID = id.map(String.init) ?? ""
         lookupFeedback = nil
         if id != nil {
+            selectedBodyID = nil
             inspectorPage = .particle
             inspectorVisible = true
         }
@@ -368,7 +503,7 @@ final class LabModel {
     }
 
     func openPanel() {
-        guard canUseFiles else { return }
+        guard canReplaceScene else { return }
         let panel = NSOpenPanel()
         panel.title = "Open Experiment or Checkpoint"
         panel.allowedContentTypes = [type(for: "ini"), type(for: "impact")]
@@ -378,6 +513,8 @@ final class LabModel {
                 sourceName = url.lastPathComponent
                 activeName = url.deletingPathExtension().lastPathComponent
                 draft = next.settings
+                draftBodies = next.sceneBodies
+                bodyTextures.removeAll()
                 hasDraftEdits = false
                 publish(next, startingNewRun: true)
             }
@@ -439,12 +576,42 @@ final class LabModel {
         }
     }
 
+    func toggleMovieRecording() {
+        guard canUseFiles, frame != nil else { return }
+        if let movie {
+            self.movie = nil
+            perform("Saving MP4", resumeAfterSuccess: true) { [self] in
+                try await movie.finish()
+                feedback = "Saved \(movie.destination.lastPathComponent)"
+            }
+        } else {
+            let followBody = visibleSelection
+            let panel = NSSavePanel()
+            panel.title = "Record Viewport"
+            panel.nameFieldStringValue = "Impact Lab.mp4"
+            panel.allowedContentTypes = [.mpeg4Movie]
+            panel.prompt = "Record"
+            if followBody != nil { panel.message = "The camera will follow the selected object." }
+            present(panel) { [weak self] destination in
+                self?.movie = ViewportMovie(destination: destination, followBody: followBody) { [weak self] movie, issue in
+                    guard let self, self.movie === movie else { return }
+                    self.movie = nil
+                    self.issue = issue
+                }
+            }
+        }
+    }
+
     func prepareToQuit() async -> Bool {
         quitting = true
         running = false
         await operationTask?.value
         await runTask?.value
         do {
+            if let movie {
+                self.movie = nil
+                try await movie.finish()
+            }
             try await worker.stopRecording()
             isRecording = false
             return true
@@ -463,6 +630,7 @@ final class LabModel {
             sceneRevision &+= 1
             samples.removeAll(keepingCapacity: true)
             select(nil)
+            selectedBodyID = nil
             fitCamera()
             feedback = nil
         }

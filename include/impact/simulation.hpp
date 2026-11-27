@@ -16,6 +16,7 @@ struct SolverConfig {
     double viscosityAlpha=1, viscosityBeta=2;
     double cfl=0.25, accelerationFactor=0.2;
     double maxTimeStep=0.5, minTimeStep=1e-12;
+    bool solidStrength=false;
     void validate() const;
 };
 struct Diagnostics {
@@ -43,5 +44,10 @@ private:
     std::vector<Particle> particles_;
     double time_=0, lastDt_=0;
     std::size_t step_=0, pairCount_=0, rejected_=0;
+    std::vector<std::vector<std::size_t>> neighbors_;
+    std::vector<double> pressureTerms_;
+    std::vector<Vec3> gravityAccelerations_;
+    std::vector<double> gravityPotentials_;
+    void evaluate(bool rebuildNeighbors, bool reuseGravity);
 };
 }

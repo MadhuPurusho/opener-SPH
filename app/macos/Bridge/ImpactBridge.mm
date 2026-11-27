@@ -35,6 +35,7 @@ const char* presetName(uint32_t preset) {
     case 0: return "impact";
     case 1: return "grazing";
     case 2: return "orbit";
+    case 3: return "accretion";
     default: throw std::invalid_argument("Unknown experiment preset");
     }
 }
@@ -70,10 +71,11 @@ ImpactExperimentSettings settingsFromExperiment(const impact::Experiment& experi
     const auto& scenario = experiment.scenario;
     const auto& solver = experiment.solver;
     return {
-        .preset = scenario.name == "orbit" ? 2u : scenario.name == "grazing" ? 1u : 0u,
+        .preset = scenario.name == "accretion" ? 3u : scenario.name == "orbit" ? 2u : scenario.name == "grazing" ? 1u : 0u,
         .material = materialCode(scenario.material),
         .gravity = gravityCode(solver.gravity),
         .hydrodynamics = solver.hydrodynamics,
+        .solidStrength = solver.solidStrength,
         .targetParticles = scenario.targetParticles,
         .targetRadius = scenario.targetRadius,
         .radiusRatio = scenario.radiusRatio,
@@ -113,6 +115,7 @@ impact::Experiment experimentFromSettings(const ImpactExperimentSettings& settin
     auto& solver = experiment.solver;
     solver.gravity = gravityFromCode(settings.gravity);
     solver.hydrodynamics = settings.hydrodynamics;
+    solver.solidStrength = settings.solidStrength;
     solver.G = settings.gravitationalConstant;
     solver.smoothingLength = settings.smoothingLength;
     solver.softening = settings.softening;
@@ -129,6 +132,11 @@ impact::Experiment experimentFromSettings(const ImpactExperimentSettings& settin
 
 impact::Simulation makeSimulation(const impact::Experiment& experiment) {
     return impact::Simulation(experiment.solver, impact::makeScenario(experiment.scenario, experiment.solver));
+}
+
+ImpactSceneBody bridgeBody(const impact::BodyConfig& body) {
+    return {body.id, body.pointMass, body.radius, body.position.x, body.position.y, body.position.z,
+            body.velocity.x, body.velocity.y, body.velocity.z};
 }
 
 fs::path filePath(const char* path) {
@@ -304,6 +312,43 @@ bool impact_engine_build(ImpactEngine* engine, ImpactExperimentSettings settings
     return perform(error, [&] { requireEngine(engine).replaceWithExperiment(experimentFromSettings(settings)); });
 }
 
+bool impact_engine_build_scene(ImpactEngine* engine, ImpactExperimentSettings settings,
+                               const ImpactSceneBody* bodies, size_t count, ImpactBridgeError* error) {
+    return perform(error, [&] {
+        if (!bodies || count == 0 || count > impact::maxSceneBodies)
+            throw std::invalid_argument("A scene requires between 1 and 64 objects");
+        auto next = experimentFromSettings(settings);
+        for (std::size_t i = 0; i < count; ++i) {
+            const auto& b = bodies[i];
+            next.scenario.bodies.push_back({b.id, b.radius, {b.x, b.y, b.z}, {b.vx, b.vy, b.vz}, b.pointMass});
+        }
+        std::sort(next.scenario.bodies.begin(), next.scenario.bodies.end(),
+                  [](const auto& a, const auto& b) { return a.id < b.id; });
+        requireEngine(engine).replaceWithExperiment(std::move(next));
+    });
+}
+
+bool impact_experiment_preset_bodies(ImpactExperimentSettings settings, ImpactSceneBody* bodies) {
+    return perform(nullptr, [&] {
+        if (!bodies) throw std::invalid_argument("Missing object buffer");
+        const auto experiment = experimentFromSettings(settings);
+        const auto initial = impact::initialBodies(experiment.scenario, experiment.solver);
+        std::transform(initial.begin(), initial.end(), bodies, bridgeBody);
+    });
+}
+
+size_t impact_engine_scene_body_count(const ImpactEngine* engine) {
+    return engine && !engine->loadedCheckpoint ? engine->experiment.scenario.bodies.size() : 0;
+}
+
+size_t impact_engine_copy_scene_bodies(const ImpactEngine* engine, ImpactSceneBody* bodies, size_t capacity) {
+    const auto count = std::min(impact_engine_scene_body_count(engine), capacity);
+    if (!bodies || count == 0) return 0;
+    const auto& source = engine->experiment.scenario.bodies;
+    std::transform(source.begin(), source.begin() + count, bodies, bridgeBody);
+    return count;
+}
+
 bool impact_engine_open_experiment(ImpactEngine* engine, const char* path, ImpactBridgeError* error) {
     return perform(error, [&] { requireEngine(engine).replaceWithExperiment(impact::readExperiment(filePath(path))); });
 }
@@ -366,6 +411,7 @@ bool impact_engine_read_frame(const ImpactEngine* engine, ImpactFrameInfo* frame
             .viscosityBeta = solver.viscosityBeta,
             .gravity = gravityCode(solver.gravity),
             .hydrodynamics = solver.hydrodynamics,
+            .solidStrength = solver.hydrodynamics && solver.solidStrength,
         };
     });
 }

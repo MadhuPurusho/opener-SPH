@@ -24,7 +24,7 @@ duᵢ/dt +=  mⱼ (Aᵢ + Πᵢⱼ/2) (vᵢ − vⱼ) · ∇ᵢWᵢⱼ
 duⱼ/dt +=  mᵢ (Aⱼ + Πᵢⱼ/2) (vᵢ − vⱼ) · ∇ᵢWᵢⱼ.
 ```
 
-Central antisymmetric forces conserve linear and angular momentum at the semidiscrete level. The compatible pressure work and viscous heating balance kinetic/internal energy transfer at that level. Time integration still introduces error. No `grad-h` corrections are necessary because `h` is fixed. Variable-h SPH is not implemented.
+Central antisymmetric pressure and viscosity forces conserve linear and angular momentum at the semidiscrete level. The compatible pressure work and viscous heating balance kinetic/internal energy transfer at that level. Time integration still introduces error. No `grad-h` corrections are necessary because `h` is fixed. Variable-h SPH is not implemented.
 
 This density–energy formulation and cubic-spline kernel follow standard SPH treatments; [Price's review](https://arxiv.org/abs/1012.1885) discusses their derivation and numerical behavior.
 
@@ -50,7 +50,7 @@ Pcondensed = [a + b/(1+q)]ρu + Aμ + Bμ²
 Pexpanded  = aρu + [bρu/(1+q) + Aμ exp(−βT z)] exp(−αT z²).
 ```
 
-Use the condensed branch for `η≥1` or `u≤uiv`. For `η<1` and `u≥ucv`, use the expanded branch. Between the two energies, linearly interpolate in `u`. The implemented strengthless material clips final pressure to zero in tension. Here `αT, βT` are EOS constants, distinct from artificial-viscosity coefficients.
+Use the condensed branch for `η≥1` or `u≤uiv`. For `η<1` and `u≥ucv`, use the expanded branch. Between the two energies, linearly interpolate in `u`. The pressure law clips negative pressures. Here `αT, βT` are EOS constants, distinct from artificial-viscosity coefficients.
 
 | Basalt parameter | Value in SI |
 | --- | ---: |
@@ -62,9 +62,15 @@ Use the condensed branch for `η≥1` or `u≤uiv`. For `η<1` and `u≥ucv`, us
 | a, b | 0.5, 1.5 |
 | αT, βT | 5, 5 |
 
-These values and the branch equations are documented by [Schäfer et al. (2016), A&A 590 A19](https://www.aanda.org/articles/aa/pdf/2016/06/aa28060-15.pdf). The paper includes strength/damage models that **are not implemented here**.
+These values and the branch equations are documented by [Schäfer et al. (2016), A&A 590 A19](https://www.aanda.org/articles/aa/pdf/2016/06/aa28060-15.pdf).
 
 The sound-speed estimate uses the thermodynamic identity `c²=(∂P/∂ρ)u + P/ρ² (∂P/∂u)ρ`, also discussed in [SWIFT's EOS documentation](https://astro.dur.ac.uk/ICC/swift/docs/EquationOfState/index.html). Here its derivatives are numerical finite differences of the unclipped pressure branches (relative density increment `1e-5`, energy increment `max(1 J/kg, |u|×1e-5)`). A conservative floor `c² ≥ A/ρ₀` controls timesteps near cold free surfaces. This is an approximation, particularly around branch boundaries and in dilute ejecta. No temperature or entropy inversion is supplied.
+
+Below 1 kJ/kg, the solver tapers basalt pressure and shear contributions that would extract energy by the ratio of available energy to that cutoff. Matching work and force terms are scaled together. This prevents the remaining energy from reaching zero at a finite rate and collapsing the adaptive timestep. Compression and viscous heating still act. The cutoff is a numerical treatment of the cold end of the model, not a temperature threshold.
+
+## Basalt shear strength
+
+With `solid_strength` enabled, basalt particles integrate a deviatoric stress tensor from the local SPH velocity gradient. The rate uses Hookean shear and a Jaumann rotation term. A von Mises limiter caps stress at a nominal yield of 100 MPa. Shear modulus (22.7 GPa before softening) and yield decrease linearly with internal energy to zero at 4.72 MJ/kg. The symmetric stress force adds a matching term to the work calculation. Shear forces are not generally central. This is a simplified solid model without a separately evolved plastic strain, fracture, or damage field.
 
 ## Gravity
 
@@ -75,7 +81,7 @@ aᵢ = G Σⱼ≠ᵢ mⱼ (rⱼ−rᵢ) / (|rⱼ−rᵢ|²+ε²)^(3/2)
 φᵢ = −G Σⱼ≠ᵢ mⱼ / sqrt(|rⱼ−rᵢ|²+ε²).
 ```
 
-Direct summation evaluates each pair once and applies equal/opposite forces. The octree aggregates monopole mass and center of mass; a node is accepted if `node width / distance to node COM < θ` and its spatial box does not contain the target particle. Leaf buckets hold up to eight particles, with a depth/size limit to handle coincident positions. Self-force is excluded. `θ=0` opens every internal node.
+Direct summation evaluates the forces and potential for each target independently. The octree aggregates monopole mass and center of mass; a node is accepted if `node width / distance to node COM < θ` and its spatial box does not contain the target particle. Groups with the same geometry exert more gravity when they contain more mass. Leaf buckets hold up to eight particles, with a depth/size limit to handle coincident positions. Self-force is excluded. `θ=0` opens every internal node.
 
 Tree forces are approximate and not pairwise antisymmetric. Tree potential energy is also approximate; node-opening changes can produce small diagnostic jumps. Use direct gravity as a reference and decrease `θ` when assessing tree error. No force correction that artificially removes net acceleration is applied. The same fixed softening is used for force and potential. No periodic boundaries, external potentials, adaptive softening, cosmological expansion, or collisions between N-body point masses are imposed.
 
@@ -112,4 +118,4 @@ Diagnostics contain mass, kinetic energy `K`, thermal energy `U=Σmᵢuᵢ`, gra
 
 ## Scientific limits
 
-Fixed `h` undersamples dense compressed regions and loses neighbors in expanding ejecta. A cubic-spline kernel can pair at unsuitable neighbor counts. Multi-material contact discontinuities have no specialized treatment. Clipped tensile pressure is not a fracture model. Tillotson transition energies are not a calibrated fragment/vapor classification. No accretion/remnant finder, thermodynamic phase table, cooling, strength, or damage evolution is included. Standard shock-tube/Sedov benchmarks, relaxed-body stability, spatial convergence, and cross-code validation remain necessary before quantitative use.
+Fixed `h` undersamples dense compressed regions and loses neighbors in expanding ejecta. A cubic-spline kernel can pair at unsuitable neighbor counts. Multi-material contact discontinuities have no specialized treatment. Clipped tensile pressure and the shear limiter do not model fracture. Tillotson transition energies are not a calibrated fragment/vapor classification. Self-gravity can gather debris, while object IDs continue to identify its origin. There is no remnant finder, thermodynamic phase table, cooling, or damage evolution. Relaxed-body stability, spatial convergence, and cross-code validation remain necessary before quantitative use.

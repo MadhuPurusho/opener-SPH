@@ -2,7 +2,7 @@
 
 Impact Lab is a research prototype for exploring three-dimensional smoothed particle hydrodynamics (SPH) and gravitational N-body encounters. You can set up an encounter, inspect particles as it evolves, and export the state for analysis. The native Mac app, batch CLI, and C++ library use the same double-precision solver.
 
-**Scientific scope.** The impact presets start from unrelaxed spheres on a fixed-resolution lattice. “Basalt” selects a Tillotson equation of state for strengthless bodies. Fracture, damage, and porosity are outside the model’s scope. The tests check numerical and software behavior. Quantitative predictions of craters, fragments, ejecta, remnant masses, or vapor fractions still require validation. [Numerical model](docs/numerics.md) · [Validation record](docs/validation.md)
+**Scientific scope.** The impact presets start from unrelaxed spheres on a fixed-resolution lattice. Basalt presets add elastic shear and plastic yielding to the Tillotson equation of state. Fracture, damage, and porosity are outside the model’s scope. Quantitative predictions of craters, fragments, ejecta, remnant masses, or vapor fractions still require validation. [Numerical model](docs/numerics.md) · [Validation record](docs/validation.md)
 
 ## macOS app
 
@@ -28,8 +28,11 @@ open 'build-native/Build/Products/Release/Impact Lab.app'
 
 1. Choose **Basalt Impact**, **Grazing Encounter**, or **Binary Orbit**. Changes in **Setup** stay in a draft until you select **Build Initial Conditions**. For impact presets, **Match Lengths to Lattice** explicitly recomputes smoothing length and softening.
 2. Use **Run**, **Pause**, or **Step**. The solver uses an adaptive physical timestep on a background worker. **Reset Simulation** restores the built initial state or the loaded checkpoint.
-3. Drag to orbit, Shift-drag to pan, and scroll or pinch to zoom. Click a particle or enter its exact ID in **Particle**. Color the viewport by body, density, specific internal energy, speed, or pressure.
-4. Open an experiment `.ini` or checkpoint `.impact` from **File**. **Save Active Experiment** writes the built settings. **Export Snapshot** writes a checkpoint, CSV, or VTK file. **Record Run** writes diagnostics for every accepted step and exports snapshots every 20 steps plus the final frame on stop.
+3. Select an object in the viewport or sidebar to edit its radius, initial position, and velocity. Use **Add Object** in the sidebar or **Remove Object** in the inspector, then **Build Initial Conditions** to apply the draft. Click empty space or press Escape in the viewport to return to scene settings, including the target particle count.
+4. Drag to orbit, Shift-drag to pan, and scroll or pinch to zoom. The corner XYZ axes rotate with the camera. Toggle the XZ reference grid under **Display**. Choose **Surface**, **Particles**, or **Liquid Raymarch** under **Rendering**. Select an object and pick a **Planet texture** to wrap a map around it for the current scene. Option-click a particle or enter its exact ID in **Particle** to inspect it. [Planet map credits](app/macos/PlanetTextures/CREDITS.md)
+5. **Impact heat** colors visible shock heated material from red to white using the rise in specific internal energy as a proxy. The liquid surface stays opaque. Liquid Raymarch keeps the smoothing radius fixed and renders dispersed ejecta as points outside the dense surface. Object edits preview the predicted motion under softened gravity up to first contact.
+6. Use **Record MP4** to save the viewport with a deep-space backdrop. It follows the object selected when recording begins, or uses the current camera when there is no selection. **Simulation → Record Run Data** writes diagnostics for every accepted step and exports snapshots every 20 steps plus the final frame on stop.
+7. Open an experiment `.ini` or checkpoint `.impact` from **File**. **Save Active Experiment** writes the built settings and custom objects. **Export Snapshot** writes a checkpoint, CSV, or VTK file.
 
 | Action | Shortcut |
 | --- | --- |
@@ -41,7 +44,7 @@ open 'build-native/Build/Products/Release/Impact Lab.app'
 | Orbit, pan, or zoom with the viewport focused | Arrow keys, Shift-arrow keys, or +/− |
 | Cycle visible particles with the viewport focused | [ and ] |
 
-The scalar legend uses the displayed frame’s range. The same color can therefore represent different values over time or across runs. Trails track the centers of mass for body IDs 0 and 1. The chart and trails sample at display cadence. A recorded diagnostics file contains every accepted step. [Mac redesign and acceptance checks](docs/macos-redesign.md)
+The scalar legend uses the displayed frame’s range. The same color can therefore represent different values over time or across runs. **Display → Render updates** offers automatic batching or one viewport update every one, two, three, or four simulation steps. This can reduce rendering work during **Run**, while **Step** still advances once. The chart, trails, and video follow the display cadence. A recorded diagnostics file contains every accepted step. [Mac redesign and acceptance checks](docs/macos-redesign.md)
 
 ## Batch CLI
 
@@ -104,8 +107,9 @@ Use `add_subdirectory` or install the package and call `find_package(Impact CONF
 | Core and CLI | All three CTest targets passed on Apple Silicon in Release and with AddressSanitizer and UndefinedBehaviorSanitizer. The default basalt run reached 120 seconds in 310 accepted steps with 2,258 particles and a normalized energy change of about `1.49e-5`. |
 
 - **Resolution can change the experiment.** The lowest allowed target setting produces a one-particle impactor with 75% less mass than the intended continuous sphere. Even the default spheres have free-surface density deficits. Spatial convergence and comparisons with measured impacts remain open.
-- **Physics runs on a single CPU thread.** Metal renders the viewport. Direct gravity is quadratic, and dense SPH neighborhoods can also take quadratic time and memory. Large accepted particle counts may be impractical.
+- **Metal renders the viewport**, including the density field and raymarch in Liquid mode. The double precision solver runs on the CPU and parallelizes gravity and SPH work across particles. Direct gravity is quadratic, and dense SPH neighborhoods can also take quadratic time and memory. The liquid view uses a bounded voxel grid, so fine detail may soften when debris spreads across the scene.
 - **Recording writes several related files.** Native single-file exports are staged before replacement. A recording interrupted by a write failure can still leave its files at different frames.
+- **Try Slow Accretion** for a bound encounter at 45 m/s. Self-gravity acts on the mass of every particle and can gather debris. A fast collision can instead eject material above escape speed.
 - **Platform and release coverage is limited.** The native target has a macOS 26 deployment minimum. Runtime checks on macOS 26 and Intel hardware, full VoiceOver testing, and a sweep of system appearance and accessibility settings remain open.
 
 [Full code and implementation audit](docs/code-audit.md) · [Numerical assumptions](docs/numerics.md) · [Test results](docs/validation.md)

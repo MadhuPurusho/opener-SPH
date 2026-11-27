@@ -16,6 +16,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(impact
     src/eos.cpp src/gravity.cpp src/simulation.cpp src/scenario.cpp src/io.cpp)
 add_library(Impact::impact ALIAS impact)
+find_package(Threads REQUIRED)
+target_link_libraries(impact PRIVATE Threads::Threads)
 target_include_directories(impact PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include>)

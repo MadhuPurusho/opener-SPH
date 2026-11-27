@@ -1,5 +1,6 @@
 #include "impact/simulation.hpp"
 #include "impact/kernel.hpp"
+#include "parallel.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -19,6 +20,38 @@ void SolverConfig::validate() const {
     (void)gravityName(gravity);
 }
 namespace {
+constexpr double basaltShearModulus=22.7e9;
+constexpr double basaltYield=100e6;
+constexpr double coldEnergy=1e3; // J/kg
+
+double availableCooling(const Particle& particle) {
+    return particle.material==Material::Basalt ? std::min(1.0,particle.internalEnergy/coldEnergy) : 1.0;
+}
+
+double strengthFraction(double energy) {
+    return std::clamp(1-energy/4.72e6,0.0,1.0);
+}
+ShearStress yieldLimited(ShearStress stress,double energy) {
+    const double mean=(stress.diagonal.x+stress.diagonal.y+stress.diagonal.z)/3;
+    stress.diagonal-=Vec3{mean,mean,mean};
+    const double limit=basaltYield*strengthFraction(energy);
+    const double equivalent=std::sqrt(1.5*(stress.diagonal.norm2()+2*stress.offDiagonal.norm2()));
+    if(equivalent>limit) return stress*(limit/equivalent);
+    return stress;
+}
+ShearStress elasticRate(const Particle& p,const std::array<Vec3,3>& gradient) {
+    const auto& [x,y,z]=gradient;
+    const double mean=(x.x+y.y+z.z)/3;
+    const double mu=basaltShearModulus*strengthFraction(p.internalEnergy);
+    // The skew part of the velocity gradient rotates the existing stress with the material.
+    const double xy=0.5*(x.y-y.x), xz=0.5*(x.z-z.x), yz=0.5*(y.z-z.y);
+    const Vec3 spinX=p.stress.apply({0,xy,xz});
+    const Vec3 spinY=p.stress.apply({-xy,0,yz});
+    const Vec3 spinZ=p.stress.apply({-xz,-yz,0});
+    return {{2*(mu*(x.x-mean)+spinX.x),2*(mu*(y.y-mean)+spinY.y),2*(mu*(z.z-mean)+spinZ.z)},
+            {mu*(x.y+y.x)+spinX.y+spinY.x,mu*(x.z+z.x)+spinX.z+spinZ.x,mu*(y.z+z.y)+spinY.z+spinZ.y}};
+}
+
 struct Cell {
     std::int64_t x,y,z;
     bool operator==(const Cell&) const=default;
@@ -39,27 +72,35 @@ Cell cellOf(Vec3 p,double size) {
     };
     return {component(p.x),component(p.y),component(p.z)};
 }
-using Pair=std::pair<std::size_t,std::size_t>;
-std::vector<Pair> neighbors(const std::vector<Particle>& p,double h) {
+void findNeighbors(const std::vector<Particle>& p,double h,std::vector<std::vector<std::size_t>>& neighbors) {
     std::unordered_map<Cell,std::vector<std::size_t>,CellHash> grid;
-    grid.reserve(p.size());
-    for(std::size_t i=0;i<p.size();++i) grid[cellOf(p[i].position,2*h)].push_back(i);
-    std::vector<Pair> pairs; pairs.reserve(p.size()*32);
+    std::vector<Cell> cells;
+    cells.reserve(p.size());
     for(std::size_t i=0;i<p.size();++i) {
-        const Cell c=cellOf(p[i].position,2*h);
-        for(int x=-1;x<=1;++x) for(int y=-1;y<=1;++y) for(int z=-1;z<=1;++z) {
-            auto it=grid.find({c.x+x,c.y+y,c.z+z});
-            if(it==grid.end()) continue;
-            for(auto j:it->second) if(j>i && (p[i].position-p[j].position).norm2()<4*h*h)
-                pairs.emplace_back(i,j);
-        }
+        cells.push_back(cellOf(p[i].position,2*h));
+        grid[cells.back()].push_back(i);
     }
-    return pairs;
+    const auto& buckets=grid;
+    neighbors.resize(p.size());
+    parallelParticles(p.size(),[&](std::size_t i) {
+        const auto c=cells[i];
+        auto& list=neighbors[i];
+        list.clear();
+        for(int x=-1;x<=1;++x) for(int y=-1;y<=1;++y) for(int z=-1;z<=1;++z) {
+            auto it=buckets.find({c.x+x,c.y+y,c.z+z});
+            if(it==buckets.end()) continue;
+            for(auto j:it->second) if(j!=i && (p[i].position-p[j].position).norm2()<4*h*h)
+                list.push_back(j);
+        }
+        // Accumulate incoming pairs by particle index and preserve the cell traversal order of outgoing pairs.
+        const auto incoming=std::stable_partition(list.begin(),list.end(),[i](auto j) { return j<i; });
+        std::sort(list.begin(),incoming);
+    });
 }
 bool validDynamicState(const std::vector<Particle>& p) {
     return std::all_of(p.begin(),p.end(),[](const Particle& a) {
         return a.position.finite() && a.velocity.finite() && a.acceleration.finite() &&
-               a.internalEnergy>=0 && std::isfinite(a.internalEnergy) && std::isfinite(a.energyRate);
+               a.internalEnergy>=0 && std::isfinite(a.internalEnergy) && std::isfinite(a.energyRate) && a.stress.finite();
     });
 }
 }
@@ -72,7 +113,7 @@ Simulation::Simulation(SolverConfig c,std::vector<Particle> p,double t,std::size
     double totalMass=0;
     for(const auto& a:particles_) {
         if(!a.position.finite()||!a.velocity.finite()||!(a.mass>0)||!std::isfinite(a.mass)||
-           !(a.internalEnergy>=0)||!std::isfinite(a.internalEnergy)||!ids.insert(a.id).second)
+           !(a.internalEnergy>=0)||!std::isfinite(a.internalEnergy)||!a.stress.finite()||!ids.insert(a.id).second)
             throw std::invalid_argument("Particles require unique ids and finite state, mass > 0, u >= 0");
         (void)materialName(a.material);
         totalMass+=a.mass;
@@ -81,50 +122,109 @@ Simulation::Simulation(SolverConfig c,std::vector<Particle> p,double t,std::size
     evaluate();
 }
 void Simulation::evaluate() {
+    evaluate(true,false);
+}
+void Simulation::evaluate(bool rebuildNeighbors,bool reuseGravity) {
     const double h=config_.smoothingLength;
     CubicSpline kernel(h);
+    const bool strength=config_.solidStrength&&config_.hydrodynamics;
     for(auto& p:particles_) {
         p.acceleration={}; p.energyRate=0; p.potential=0;
         p.density=0; p.pressure=0; p.soundSpeed=0; p.signalSpeed=0;
+        p.stressRate={};
     }
     pairCount_=0;
     if(config_.hydrodynamics) {
-        auto pairs=neighbors(particles_,h); pairCount_=pairs.size();
-        for(auto& p:particles_) p.density=p.mass*kernel.value(0);
-        for(const auto& [i,j]:pairs) {
-            const double w=kernel.value((particles_[i].position-particles_[j].position).norm());
-            particles_[i].density+=particles_[j].mass*w;
-            particles_[j].density+=particles_[i].mass*w;
-        }
-        for(auto& p:particles_) {
-            const auto eos=equationOfState(p.material,p.density,p.internalEnergy,config_.gamma);
-            p.pressure=eos.pressure; p.soundSpeed=eos.soundSpeed; p.signalSpeed=2*eos.soundSpeed;
-        }
-        for(const auto& [i,j]:pairs) {
-            auto& a=particles_[i]; auto& b=particles_[j];
-            const Vec3 r=a.position-b.position, v=a.velocity-b.velocity, grad=kernel.gradient(r);
-            const double vr=v.dot(r), r2=r.norm2();
-            double visc=0;
-            if(vr<0) {
-                const double mu=h*vr/(r2+0.01*h*h);
-                visc=(-config_.viscosityAlpha*0.5*(a.soundSpeed+b.soundSpeed)*mu+
-                       config_.viscosityBeta*mu*mu)/(0.5*(a.density+b.density));
+        if(rebuildNeighbors) findNeighbors(particles_,h,neighbors_);
+        for(const auto& list:neighbors_) pairCount_+=list.size();
+        pairCount_/=2;
+        pressureTerms_.resize(particles_.size());
+        parallelParticles(particles_.size(),[&](std::size_t i) {
+            auto& p=particles_[i];
+            p.density=p.mass*kernel.value(0);
+            for(auto j:neighbors_[i]) {
+                const auto& other=particles_[j];
+                p.density+=other.mass*kernel.value((p.position-other.position).norm());
             }
-            const double signal=a.soundSpeed+b.soundSpeed+
-                3*std::max(0.0,-vr/std::sqrt(r2+0.01*h*h));
-            a.signalSpeed=std::max(a.signalSpeed,signal); b.signalSpeed=std::max(b.signalSpeed,signal);
-            const double pa=a.pressure/(a.density*a.density), pb=b.pressure/(b.density*b.density);
-            const Vec3 force=grad*(pa+pb+visc);
-            a.acceleration-=force*b.mass; b.acceleration+=force*a.mass;
-            const double work=v.dot(grad);
-            a.energyRate+=b.mass*(pa+0.5*visc)*work;
-            b.energyRate+=a.mass*(pb+0.5*visc)*work;
+            const auto eos=equationOfState(p.material,p.density,p.internalEnergy,config_.gamma);
+            p.pressure=eos.pressure; p.soundSpeed=eos.soundSpeed;
+            if(strength&&p.material==Material::Basalt)
+                p.soundSpeed=std::hypot(p.soundSpeed,std::sqrt(4.0/3*basaltShearModulus*strengthFraction(p.internalEnergy)/p.density));
+            p.signalSpeed=2*p.soundSpeed;
+            pressureTerms_[i]=p.pressure/(p.density*p.density);
+        });
+        parallelParticles(particles_.size(),[&](std::size_t i) {
+            auto& p=particles_[i];
+            const bool solid=strength&&p.material==Material::Basalt;
+            const double inverseDensity=solid?1/p.density:0;
+            const auto stress=p.stress*(inverseDensity*inverseDensity);
+            std::array<Vec3,3> gradient{};
+            for(auto j:neighbors_[i]) {
+                const auto& other=particles_[j];
+                const Vec3 r=p.position-other.position, v=p.velocity-other.velocity, grad=kernel.gradient(r);
+                const double vr=v.dot(r), denominator=r.norm2()+0.01*h*h;
+                double visc=0, signal=p.soundSpeed+other.soundSpeed;
+                if(vr<0) {
+                    const double mu=h*vr/denominator;
+                    visc=(-config_.viscosityAlpha*0.5*signal*mu+
+                           config_.viscosityBeta*mu*mu)/(0.5*(p.density+other.density));
+                    signal+=3*(-vr/std::sqrt(denominator));
+                }
+                p.signalSpeed=std::max(p.signalSpeed,signal);
+                const double work=v.dot(grad);
+                // Below the cold cutoff, taper extracting work and its matching force together.
+                const double pressureI=pressureTerms_[i]*(work<0?availableCooling(p):1);
+                const double pressureJ=pressureTerms_[j]*(work<0?availableCooling(other):1);
+                const Vec3 force=grad*(pressureI+pressureJ+visc);
+                p.acceleration-=force*other.mass;
+                p.energyRate+=other.mass*(pressureI+0.5*visc)*work;
+                if(strength) {
+                    Vec3 shear;
+                    if(solid) {
+                        shear=stress.apply(grad);
+                        const double shearWork=v.dot(shear);
+                        const double factor=shearWork>0?availableCooling(p):1;
+                        shear=shear*factor;
+                        p.energyRate-=other.mass*shearWork*factor;
+                        const Vec3 weighted=grad*(-other.mass/other.density);
+                        gradient[0]+=weighted*v.x;
+                        gradient[1]+=weighted*v.y;
+                        gradient[2]+=weighted*v.z;
+                    }
+                    if(other.material==Material::Basalt) {
+                        const auto traction=other.stress.apply(grad)/(other.density*other.density);
+                        shear+=traction*(v.dot(traction)>0?availableCooling(other):1);
+                    }
+                    p.acceleration+=shear*other.mass;
+                }
+            }
+            if(solid) p.stressRate=elasticRate(p,gradient);
+        });
+    }
+    const bool canReuseGravity=reuseGravity && gravityAccelerations_.size()==particles_.size() &&
+                               gravityPotentials_.size()==particles_.size();
+    if(canReuseGravity) {
+        for(std::size_t i=0;i<particles_.size();++i) {
+            particles_[i].acceleration+=gravityAccelerations_[i];
+            particles_[i].potential=gravityPotentials_[i];
+        }
+    } else {
+        std::vector<Vec3> hydrodynamicAccelerations;
+        hydrodynamicAccelerations.reserve(particles_.size());
+        for(const auto& p:particles_) hydrodynamicAccelerations.push_back(p.acceleration);
+        for(auto& p:particles_) p.acceleration={};
+        addGravity(particles_,config_.gravity,config_.G,config_.softening,config_.openingAngle);
+        gravityAccelerations_.resize(particles_.size());
+        gravityPotentials_.resize(particles_.size());
+        for(std::size_t i=0;i<particles_.size();++i) {
+            gravityAccelerations_[i]=particles_[i].acceleration;
+            gravityPotentials_[i]=particles_[i].potential;
+            particles_[i].acceleration+=hydrodynamicAccelerations[i];
         }
     }
-    addGravity(particles_,config_.gravity,config_.G,config_.softening,config_.openingAngle);
     for(const auto& p:particles_) {
         if(!p.acceleration.finite()||!std::isfinite(p.energyRate)||!std::isfinite(p.potential)||
-           !std::isfinite(p.density)||!std::isfinite(p.pressure)||!std::isfinite(p.soundSpeed))
+           !std::isfinite(p.density)||!std::isfinite(p.pressure)||!std::isfinite(p.soundSpeed)||!p.stressRate.finite())
             throw std::runtime_error("Non-finite force or thermodynamic state");
     }
 }
@@ -163,6 +263,8 @@ double Simulation::step(double maximumInterval) {
             p.position=b.position+b.velocity*dt+b.acceleration*(0.5*dt*dt);
             p.velocity=b.velocity+b.acceleration*dt;
             p.internalEnergy=b.internalEnergy+b.energyRate*dt;
+            if(config_.solidStrength&&config_.hydrodynamics&&p.material==Material::Basalt)
+                p.stress=yieldLimited(b.stress+b.stressRate*dt,p.internalEnergy);
         }
         bool valid=validDynamicState(particles_);
         if(valid) {
@@ -171,11 +273,14 @@ double Simulation::step(double maximumInterval) {
                 auto& p=particles_[i]; const auto& b=before[i];
                 p.velocity=b.velocity+(b.acceleration+p.acceleration)*(0.5*dt);
                 p.internalEnergy=b.internalEnergy+(b.energyRate+p.energyRate)*(0.5*dt);
+                if(config_.solidStrength&&config_.hydrodynamics&&p.material==Material::Basalt)
+                    p.stress=yieldLimited(b.stress+(b.stressRate+p.stressRate)*(0.5*dt),p.internalEnergy);
             }
             valid=validDynamicState(particles_);
         }
         if(valid) {
-            evaluate(); // forces always correspond to the corrected, externally visible state
+            // The corrected pass changes velocity and energy, but not position.
+            evaluate(false,true); // positions match the predicted pass; reuse its neighbor and gravity data
             time_+=dt; lastDt_=dt; ++step_;
             return dt;
         }

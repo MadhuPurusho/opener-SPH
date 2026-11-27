@@ -38,7 +38,7 @@ struct ImpactLabApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("Open Experiment or Checkpoint…") { model.openPanel() }
                     .keyboardShortcut("o")
-                    .disabled(!model.canUseFiles)
+                    .disabled(!model.canReplaceScene)
             }
             CommandGroup(replacing: .saveItem) {
                 Button("Save Active Experiment…") { model.saveExperimentPanel() }
@@ -60,9 +60,11 @@ struct ImpactLabApp: App {
                     .disabled(!model.canStep)
                 Button("Reset Simulation") { model.reset() }
                     .keyboardShortcut("r", modifiers: [.command, .shift])
-                    .disabled(model.frame == nil || !model.canUseFiles)
+                    .disabled(model.frame == nil || !model.canReplaceScene)
                 Divider()
-                Button(model.isRecording ? "Stop Recording" : "Record Run…") { model.toggleRecording() }
+                Button(model.movie != nil ? "Stop MP4" : "Record MP4…") { model.toggleMovieRecording() }
+                    .disabled(model.frame == nil || !model.canUseFiles)
+                Button(model.isRecording ? "Stop Data Recording" : "Record Run Data…") { model.toggleRecording() }
                     .disabled(model.frame == nil || !model.canUseFiles)
             }
             SidebarCommands()

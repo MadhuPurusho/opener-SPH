@@ -1,4 +1,5 @@
 #include "impact/gravity.hpp"
+#include "parallel.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -79,7 +80,7 @@ public:
         const double half=0.500001*std::max({extent.x,extent.y,extent.z,eps});
         std::vector<std::size_t> ids(p.size()); std::iota(ids.begin(),ids.end(),0);
         build(std::move(ids),low+extent*0.5,half,0);
-        for(std::size_t i=0;i<p.size();++i) walk(i,0);
+        parallelParticles(p.size(),[&](std::size_t i) { walk(i,0); });
     }
 };
 }
@@ -90,13 +91,15 @@ void addGravity(std::span<Particle> p,GravityMode mode,double G,double eps,doubl
     if(mode==GravityMode::None || G==0) return;
     if(mode==GravityMode::Tree) { Octree tree(p,G,eps,theta); return; }
     if(mode!=GravityMode::Direct) throw std::invalid_argument("Invalid gravity mode");
-    for(std::size_t i=0;i<p.size();++i) for(std::size_t j=i+1;j<p.size();++j) {
-        const Vec3 r=p[j].position-p[i].position;
-        const double inv=1/std::sqrt(r.norm2()+eps*eps), f=G*inv*inv*inv;
-        p[i].acceleration+=r*(p[j].mass*f);
-        p[j].acceleration-=r*(p[i].mass*f);
-        p[i].potential-=G*p[j].mass*inv;
-        p[j].potential-=G*p[i].mass*inv;
-    }
+    parallelParticles(p.size(),[&](std::size_t i) {
+        auto& target=p[i];
+        for(std::size_t j=0;j<p.size();++j) {
+            if(j==i) continue;
+            const Vec3 r=p[j].position-target.position;
+            const double inv=1/std::sqrt(r.norm2()+eps*eps), f=G*inv*inv*inv;
+            target.acceleration+=r*(p[j].mass*f);
+            target.potential-=G*p[j].mass*inv;
+        }
+    });
 }
 }

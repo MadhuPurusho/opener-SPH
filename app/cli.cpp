@@ -19,7 +19,7 @@ void help() {
 
 Usage: impact-cli [options]
   --config FILE          Load a key=value experiment file
-  --scenario NAME        impact | grazing | orbit (default: impact)
+  --scenario NAME        impact | grazing | orbit | accretion (default: impact)
   --particles N          Approximate target-body particle count
   --gravity MODE         direct | tree | none
   --material NAME        basalt | gas
@@ -80,6 +80,8 @@ int main(int argc,char** argv) {
             if(options.contains("--config")&&options.contains("--scenario"))
                 throw std::invalid_argument("Choose --config or --scenario; set scenario in the config file");
             experiment=options.contains("--config")?readExperiment(options.at("--config")):preset(get("--scenario","impact"));
+            if(!experiment.scenario.bodies.empty() && (options.contains("--speed")||options.contains("--impact-parameter")))
+                throw std::invalid_argument("Edit object velocities and positions in the scene file; --speed and --impact-parameter apply to presets");
             if(options.contains("--particles")) {
                 experiment.scenario.targetParticles=count(options.at("--particles"));
                 experiment.solver.smoothingLength=1.2*latticeSpacing(experiment.scenario);

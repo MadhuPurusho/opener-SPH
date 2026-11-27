@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F7081A126BCB46558000C007 /* ViewportMovie.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7081A126BCB46558000C008 /* ViewportMovie.swift */; };
+		F7081A126BCB46558000C001 /* PlanetTextures in Resources */ = {isa = PBXBuildFile; fileRef = F7081A126BCB46558000C002 /* PlanetTextures */; };
+		F7081A126BCB46558000C003 /* Liquid.metal in Resources */ = {isa = PBXBuildFile; fileRef = F7081A126BCB46558000C004 /* Liquid.metal */; };
+		F7081A126BCB46558000C005 /* LiquidRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7081A126BCB46558000C006 /* LiquidRenderer.swift */; };
 		337C49AEEF6A05170C2BB1B6 /* ImpactBridge.mm in Sources */ = {isa = PBXBuildFile; fileRef = 36351BCD75789617ADC269B0 /* ImpactBridge.mm */; };
 		607C6C80A70678CA1F735C47 /* gravity.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 283D1D99BFD11546C53FC766 /* gravity.cpp */; };
 		80AF08B246975A9143EE33AA /* LabModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30FD7DABE075C6B45B75A5BC /* LabModel.swift */; };
@@ -21,6 +25,10 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		F7081A126BCB46558000C008 /* ViewportMovie.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewportMovie.swift; sourceTree = "<group>"; };
+		F7081A126BCB46558000C002 /* PlanetTextures */ = {isa = PBXFileReference; lastKnownFileType = folder; path = PlanetTextures; sourceTree = "<group>"; };
+		F7081A126BCB46558000C004 /* Liquid.metal */ = {isa = PBXFileReference; explicitFileType = text; path = Liquid.metal; sourceTree = "<group>"; };
+		F7081A126BCB46558000C006 /* LiquidRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidRenderer.swift; sourceTree = "<group>"; };
 		0AD194E1CF511F0FE8620E60 /* LabWorkspace.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LabWorkspace.swift; sourceTree = "<group>"; };
 		0E509F7D3FBE9A747FF61927 /* ImpactBridge.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = ImpactBridge.h; sourceTree = "<group>"; };
 		1075C012393DBCB5C41B42F9 /* simulation.cpp */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.cpp; path = simulation.cpp; sourceTree = "<group>"; };
@@ -102,6 +110,10 @@
 				30FD7DABE075C6B45B75A5BC /* LabModel.swift */,
 				0AD194E1CF511F0FE8620E60 /* LabWorkspace.swift */,
 				935A541BE749C43FA7D0E2C9 /* ParticleViewport.swift */,
+				F7081A126BCB46558000C006 /* LiquidRenderer.swift */,
+				F7081A126BCB46558000C008 /* ViewportMovie.swift */,
+				F7081A126BCB46558000C004 /* Liquid.metal */,
+				F7081A126BCB46558000C002 /* PlanetTextures */,
 				FC668D12F8BAE792F50B4E78 /* Bridge */,
 			);
 			name = macOS;
@@ -172,6 +184,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F7081A126BCB46558000C001 /* PlanetTextures in Resources */,
+				F7081A126BCB46558000C003 /* Liquid.metal in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -186,6 +200,8 @@
 				80AF08B246975A9143EE33AA /* LabModel.swift in Sources */,
 				ABE2371C0BA675BAFBCA852C /* LabWorkspace.swift in Sources */,
 				D1D965A8FDEBD3BEB8F0C630 /* ParticleViewport.swift in Sources */,
+				F7081A126BCB46558000C005 /* LiquidRenderer.swift in Sources */,
+				F7081A126BCB46558000C007 /* ViewportMovie.swift in Sources */,
 				337C49AEEF6A05170C2BB1B6 /* ImpactBridge.mm in Sources */,
 				F2688F9FECD7065918F480CD /* eos.cpp in Sources */,
 				607C6C80A70678CA1F735C47 /* gravity.cpp in Sources */,

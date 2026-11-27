@@ -1,4 +1,5 @@
 #include "impact/io.hpp"
+#include <algorithm>
 #include <fstream>
 #include <charconv>
 #include <iomanip>
@@ -41,12 +42,16 @@ void solverOut(std::ostream& s,const SolverConfig& c) {
      <<"\nG="<<c.G<<"\nh="<<c.smoothingLength<<"\nsoftening="<<c.softening
      <<"\ntheta="<<c.openingAngle<<"\ngamma="<<c.gamma<<"\nalpha="<<c.viscosityAlpha
      <<"\nbeta="<<c.viscosityBeta<<"\ncfl="<<c.cfl<<"\nacceleration_factor="<<c.accelerationFactor
-     <<"\nmax_dt="<<c.maxTimeStep<<"\nmin_dt="<<c.minTimeStep<<'\n';
+     <<"\nmax_dt="<<c.maxTimeStep<<"\nmin_dt="<<c.minTimeStep
+     <<"\nsolid_strength="<<(c.solidStrength?"true":"false")<<'\n';
 }
 bool solverKey(SolverConfig& c,const std::string& key,const std::string& value) {
     if(key=="hydrodynamics") {
         if(value!="true"&&value!="false") throw std::invalid_argument("hydrodynamics must be true or false");
         c.hydrodynamics=value=="true";
+    } else if(key=="solid_strength") {
+        if(value!="true"&&value!="false") throw std::invalid_argument("solid_strength must be true or false");
+        c.solidStrength=value=="true";
     } else if(key=="gravity") c.gravity=parseGravity(value);
     else if(key=="G") c.G=number(value);
     else if(key=="h") c.smoothingLength=number(value);
@@ -67,6 +72,21 @@ std::pair<std::string,std::string> keyValue(const std::string& line) {
     if(eq==std::string::npos) throw std::invalid_argument("Expected key=value: "+line);
     return {trim(line.substr(0,eq)),trim(line.substr(eq+1))};
 }
+BodyConfig readBody(const std::string& key,const std::string& value) {
+    BodyConfig body;
+    const auto id=key.substr(5);
+    const auto result=std::from_chars(id.data(),id.data()+id.size(),body.id);
+    if(result.ec!=std::errc{}||result.ptr!=id.data()+id.size())
+        throw std::invalid_argument("Invalid object key: "+key);
+    std::istringstream fields(value);
+    fields.imbue(std::locale::classic());
+    if(!(fields>>body.radius>>body.position.x>>body.position.y>>body.position.z
+               >>body.velocity.x>>body.velocity.y>>body.velocity.z>>std::boolalpha>>body.pointMass))
+        throw std::invalid_argument("Expected radius, XYZ position, XYZ velocity and point-mass flag for "+key);
+    fields>>std::ws;
+    if(!fields.eof()) throw std::invalid_argument("Trailing object data for "+key);
+    return body;
+}
 }
 Experiment readExperiment(const std::filesystem::path& path) {
     auto s=input(path); std::map<std::string,std::string> entries; std::string line;
@@ -76,6 +96,7 @@ Experiment readExperiment(const std::filesystem::path& path) {
         if(!entries.emplace(key,value).second) throw std::invalid_argument("Duplicate config key: "+key);
     }
     Experiment e=preset(entries.contains("scenario")?entries.at("scenario"):"impact");
+    e.solver.solidStrength=false; // Legacy experiment files predate the solid model.
     // Body parameters first, then derive a resolution-dependent default h.
     for(const auto& [key,v]:entries) {
         if(key=="scenario") e.scenario.name=v;
@@ -90,12 +111,18 @@ Experiment readExperiment(const std::filesystem::path& path) {
         else if(key=="separation") e.scenario.separation=number(v);
         else if(key=="internal_energy") e.scenario.internalEnergy=number(v);
         else if(key=="material") e.scenario.material=parseMaterial(v);
+        else if(key.starts_with("body.")) {
+            if(e.scenario.bodies.size()==maxSceneBodies) throw std::invalid_argument("A scene supports up to 64 objects");
+            e.scenario.bodies.push_back(readBody(key,v));
+        }
         else { SolverConfig probe; if(!solverKey(probe,key,v)) throw std::invalid_argument("Unknown config key: "+key); }
     }
+    std::sort(e.scenario.bodies.begin(),e.scenario.bodies.end(),[](const auto& a,const auto& b){return a.id<b.id;});
+    e.scenario.validate();
     e.solver.smoothingLength=1.2*latticeSpacing(e.scenario);
     if(e.scenario.name!="orbit") e.solver.softening=0.5*e.solver.smoothingLength;
     for(const auto& [key,v]:entries) solverKey(e.solver,key,v);
-    e.solver.validate(); e.scenario.validate(); return e;
+    e.solver.validate(); return e;
 }
 void writeExperiment(const Experiment& e,const std::filesystem::path& path) {
     auto s=output(path); const auto& c=e.scenario;
@@ -105,6 +132,10 @@ void writeExperiment(const Experiment& e,const std::filesystem::path& path) {
      <<"\nimpact_parameter="<<c.impactParameter<<"\nseparation="<<c.separation
      <<"\ninternal_energy="<<c.internalEnergy<<"\nmaterial="<<materialName(c.material)<<'\n';
     solverOut(s,e.solver);
+    if(!c.bodies.empty()) s<<"# Objects: radius, XYZ position, XYZ velocity, point mass\n";
+    for(const auto& body:c.bodies)
+        s<<"body."<<body.id<<'='<<body.radius<<' '<<body.position<<' '<<body.velocity
+         <<' '<<std::boolalpha<<body.pointMass<<'\n';
     s.close();
 }
 void writeCsv(const Simulation& sim,const std::filesystem::path& path) {
@@ -143,10 +174,11 @@ void writeVtk(const Simulation& sim,const std::filesystem::path& path) {
 }
 void writeCheckpoint(const Simulation& sim,const std::filesystem::path& path) {
     const auto temporary=std::filesystem::path(path.string()+".tmp");
-    { auto s=output(temporary); s<<"IMPACT_CHECKPOINT 1\n"; solverOut(s,sim.config());
+    { auto s=output(temporary); s<<"IMPACT_CHECKPOINT 2\n"; solverOut(s,sim.config());
       s<<"STATE\n"<<sim.time()<<' '<<sim.stepCount()<<' '<<sim.particles().size()<<'\n';
       for(const auto& p:sim.particles()) s<<p.id<<' '<<p.body<<' '<<static_cast<int>(p.material)<<' '
-          <<p.mass<<' '<<p.internalEnergy<<' '<<p.position<<' '<<p.velocity<<'\n';
+          <<p.mass<<' '<<p.internalEnergy<<' '<<p.position<<' '<<p.velocity<<' '
+          <<p.stress.diagonal<<' '<<p.stress.offDiagonal<<'\n';
       s.close(); }
     // Replace via rename on POSIX; on Windows remove the previous checkpoint first.
 #ifdef _WIN32
@@ -156,13 +188,16 @@ void writeCheckpoint(const Simulation& sim,const std::filesystem::path& path) {
 }
 Simulation readCheckpoint(const std::filesystem::path& path) {
     auto s=input(path); std::string line;
-    std::getline(s,line); if(line!="IMPACT_CHECKPOINT 1") throw std::runtime_error("Unsupported checkpoint header/version");
+    std::getline(s,line);
+    const bool hasStress=line=="IMPACT_CHECKPOINT 2";
+    if(!hasStress&&line!="IMPACT_CHECKPOINT 1") throw std::runtime_error("Unsupported checkpoint header/version");
     SolverConfig c; std::map<std::string,bool> seen;
     while(std::getline(s,line)&&line!="STATE") {
         const auto [key,v]=keyValue(line);
         if(!seen.emplace(key,true).second || !solverKey(c,key,v)) throw std::runtime_error("Invalid checkpoint setting: "+key);
     }
-    if(line!="STATE" || seen.size()!=13) throw std::runtime_error("Incomplete checkpoint settings");
+    if(line!="STATE"||seen.size()!=(hasStress?14u:13u)||seen.contains("solid_strength")!=hasStress)
+        throw std::runtime_error("Incomplete checkpoint settings");
     double t; std::size_t step,n;
     if(!(s>>t)) throw std::runtime_error("Invalid checkpoint time");
     unsignedInteger(s,step);unsignedInteger(s,n);
@@ -175,6 +210,10 @@ Simulation readCheckpoint(const std::filesystem::path& path) {
             >>p.velocity.x>>p.velocity.y>>p.velocity.z)) throw std::runtime_error("Truncated checkpoint");
         if(material<0||material>1) throw std::runtime_error("Unknown checkpoint material");
         p.material=static_cast<Material>(material);
+        if(hasStress) {
+            auto& [a,b]=p.stress;
+            if(!(s>>a.x>>a.y>>a.z>>b.x>>b.y>>b.z)) throw std::runtime_error("Truncated checkpoint stress");
+        }
     }
     s>>std::ws; if(!s.eof()) throw std::runtime_error("Unexpected trailing checkpoint data");
     return Simulation(c,std::move(ps),t,step);
