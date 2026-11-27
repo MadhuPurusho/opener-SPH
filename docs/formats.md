@@ -2,7 +2,7 @@
 
 ## Experiment files
 
-`.ini` files contain one `key=value` per line. `#` begins a comment. Duplicate keys, unknown keys, trailing junk in numbers, and invalid physical ranges fail explicitly. Settings omitted from a file come from its `scenario` preset. Defaults for `h` and impact `softening` are derived after reading body size/count; explicit values override those defaults. Values use SI, even though the GUI displays radius in km and encounter speed in km/s.
+`.ini` files contain one `key=value` per line. `#` begins a comment. Duplicate keys, unknown keys, trailing junk in numbers, and invalid physical ranges fail explicitly. Settings omitted from a file come from its `scenario` preset. The reader derives defaults for `h` and impact `softening` from body size and particle count. Explicit values override those defaults. Files and the native macOS setup form use SI units. The legacy Qt viewer displays radius in km and encounter speed in km/s.
 
 | Key | Meaning / default for impact |
 | --- | --- |
@@ -44,7 +44,7 @@ The grazing preset changes the initial impact parameter to 0.75. Orbit disables 
 | `run.txt` | CLI options, application/compiler version, initial count/step (batch runs) |
 | `status.txt` | `completed`, `interrupted`, or `failed` (batch runs) |
 
-An isolated GUI snapshot contains its current checkpoint, CSV/VTK, one-row diagnostics, and experiment settings where available. A snapshot's settings describe the originating initial conditions; use the checkpoint to restore the exported time.
+The native macOS app exports one selected format at a time as a checkpoint, CSV, or VTK file. The legacy Qt viewer writes a snapshot directory with a checkpoint, CSV and VTK, one diagnostics row, and experiment settings when available. Experiment settings describe the originating initial conditions. Use the checkpoint to restore the exported time.
 
 All floating-point files use 17 significant digits. CSV headers name units explicitly. Material IDs are `0=ideal gas`, `1=basalt`. Body IDs identify origin and remain unchanged through the encounter; they are not bound-remnant labels. Arrays include position, velocity, acceleration, mass, density, pressure, specific internal energy, smoothing length, specific gravitational potential, and sound speed.
 

@@ -1,56 +1,59 @@
 # Impact Lab
 
-A C++20 library and native Qt/OpenGL application for three-dimensional SPH hydrodynamics and gravitational N-body encounters. The project emphasizes reproducible experiments, inspectable numerical methods, and open data export.
+Impact Lab is a research prototype for exploring three-dimensional smoothed particle hydrodynamics (SPH) and gravitational N-body encounters. You can set up an encounter, inspect particles as it evolves, and export the state for analysis. The native Mac app, batch CLI, and C++ library use the same double-precision solver.
 
-The first release is a **research prototype**. It models strengthless bodies with fixed spatial resolution. It does not yet model rock strength, damage, fracture, porosity, or realistic planetary equilibrium. Conservation tests do not establish predictive accuracy for a particular collision. Read [the numerical model](docs/numerics.md) before interpreting an impact result.
+**Scientific scope.** The impact presets start from unrelaxed spheres on a fixed-resolution lattice. “Basalt” selects a Tillotson equation of state for strengthless bodies. Fracture, damage, and porosity are outside the model’s scope. The tests check numerical and software behavior. Quantitative predictions of craters, fragments, ejecta, remnant masses, or vapor fractions still require validation. [Numerical model](docs/numerics.md) · [Validation record](docs/validation.md)
 
-## Included
+## macOS app
 
-- A dependency-free, double-precision C++ simulation library, exported as `Impact::impact`.
-- Three-dimensional density–energy SPH with a normalized cubic-spline kernel, hashed neighbor search, symmetric pressure forces, and Monaghan shock viscosity.
-- Ideal-gas and Tillotson-basalt equations of state.
-- Direct pair gravity and a Barnes–Hut octree, both with fixed Plummer softening.
-- A second-order predictor/corrector, adaptive global timestep limits, and rejected-step handling without silently flooring internal energy.
-- A batch CLI with strict experiment files, conservation logs, full-precision restart state, CSV particle tables, and VTK time series for ParaView.
-- A desktop viewer with orbit/pan/zoom, particle inspection, scalar color maps, run/pause/step/reset, energy monitoring, checkpoint loading, and recording/export.
-- Numerical, restart, failure-handling, and CLI workflow tests.
+The SwiftUI workspace uses native Liquid Glass controls with a Metal viewport. The sidebar holds encounter presets and display controls. The inspector holds initial conditions, conservation diagnostics, and particle details.
 
-## Build
+![Impact Lab’s macOS workspace with the encounter viewport, preset sidebar, toolbar, and diagnostics inspector](docs/screenshots/macos-workspace.png)
 
-Requirements: CMake 3.21+, a C++20 compiler, and Qt 5.15 or Qt 6 with Widgets/OpenGLWidgets for the GUI. The library and CLI require only the C++ standard library. Dependencies are never downloaded automatically.
+![A density-colored basalt collision with particle 479 highlighted and its measurements in the inspector](docs/screenshots/macos-inspector.png)
+
+### Build and run
+
+Requirements are **macOS 26 or later**, Xcode with the macOS 26 SDK or later, and a session with Metal support. Build from source to produce a locally signed `.app`. Distribution through a notarized installer remains open.
+
+Open [ImpactLab.xcodeproj](ImpactLab.xcodeproj) in Xcode and run the shared **Impact Lab** scheme, or run these commands from the repository root.
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+xcodebuild -project ImpactLab.xcodeproj -scheme 'Impact Lab' \
+  -configuration Release -derivedDataPath build-native build
+open 'build-native/Build/Products/Release/Impact Lab.app'
+```
+
+### Work with an encounter
+
+1. Choose **Basalt Impact**, **Grazing Encounter**, or **Binary Orbit**. Changes in **Setup** stay in a draft until you select **Build Initial Conditions**. For impact presets, **Match Lengths to Lattice** explicitly recomputes smoothing length and softening.
+2. Use **Run**, **Pause**, or **Step**. The solver uses an adaptive physical timestep on a background worker. **Reset Simulation** restores the built initial state or the loaded checkpoint.
+3. Drag to orbit, Shift-drag to pan, and scroll or pinch to zoom. Click a particle or enter its exact ID in **Particle**. Color the viewport by body, density, specific internal energy, speed, or pressure.
+4. Open an experiment `.ini` or checkpoint `.impact` from **File**. **Save Active Experiment** writes the built settings. **Export Snapshot** writes a checkpoint, CSV, or VTK file. **Record Run** writes diagnostics for every accepted step and exports snapshots every 20 steps plus the final frame on stop.
+
+| Action | Shortcut |
+| --- | --- |
+| Run or pause | ⌘↩ |
+| Single step | ⇧⌘↩ |
+| Reset simulation | ⇧⌘R |
+| Fit camera | ⌘0 |
+| Show or hide inspector | ⌥⌘I |
+| Orbit, pan, or zoom with the viewport focused | Arrow keys, Shift-arrow keys, or +/− |
+| Cycle visible particles with the viewport focused | [ and ] |
+
+The scalar legend uses the displayed frame’s range. The same color can therefore represent different values over time or across runs. Trails track the centers of mass for body IDs 0 and 1. The chart and trails sample at display cadence. A recorded diagnostics file contains every accepted step. [Mac redesign and acceptance checks](docs/macos-redesign.md)
+
+## Batch CLI
+
+The CLI and library require CMake 3.21 or later and a C++20 compiler. The headless build depends on the C++ standard library. CTest adds the export consistency test when it finds Python 3.
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DIMPACT_BUILD_GUI=OFF
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
-On macOS, open `build/impact-lab.app` in Finder or run:
-
-```sh
-open build/impact-lab.app
-```
-
-On Linux, run `./build/impact-lab`. With a Visual Studio generator on Windows, executables normally appear under `build/Release/`.
-
-If Qt is installed outside CMake's search path, pass its installation prefix. On this development machine, Qt 5 is available at:
-
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_PREFIX_PATH=/opt/homebrew/opt/qt@5
-```
-
-The macOS `.app` currently references the installed Qt frameworks. Use Qt's deployment tooling before distributing a standalone application. The core has been tested on Apple Silicon with AppleClang 21; Linux, Windows, and Qt 6 builds have not been exercised here.
-
-For a server or a machine without Qt:
-
-```sh
-cmake -S . -B build-headless -DCMAKE_BUILD_TYPE=Release -DIMPACT_BUILD_GUI=OFF
-cmake --build build-headless --parallel
-ctest --test-dir build-headless --output-on-failure
-```
-
-## Run a reproducible encounter
+Run the bundled basalt encounter to 120 seconds, then continue from its checkpoint in a separate directory.
 
 ```sh
 ./build/impact-cli --config examples/basalt-impact.ini \
@@ -60,39 +63,25 @@ ctest --test-dir build-headless --output-on-failure
   --until 180 --out runs/basalt-001-continuation
 ```
 
-Output directories must be new or empty. Resuming creates a new run segment and preserves the checkpoint's numerical settings. `--until` is an absolute simulation time in seconds. `--steps` limits additional steps; when both are supplied, the first limit reached stops the run. With neither, the default is 200 steps. Ctrl+C finishes the current step, saves a checkpoint, and exits with code 130.
+- Use a new or empty output directory. `--until` is absolute simulation time in seconds and `--steps` counts additional steps. When both are given, the first limit reached stops the run. With neither, the default is 200 steps.
+- The run directory contains diagnostics, checkpoints, and particle snapshots. Open `frames.vtk.series` in ParaView after a run that exports VTK. Measurements are in SI units.
+- Each checkpoint preserves the evolving particle state and solver settings. Plot history, camera state, and diagnostic baselines restart on load. Exact continuation has been tested with the same binary and particle ordering. Results can vary across toolchains or architectures.
 
-```sh
-./build/impact-cli --scenario grazing --particles 4000 \
-  --gravity direct --until 120 --format vtk --out runs/direct-reference
+Other starting points include the [grazing encounter](examples/grazing-impact.ini), [ideal-gas collision](examples/gas-collision.ini), and [binary orbit](examples/binary-orbit.ini). Run `./build/impact-cli --help` for options. [Configuration and output formats](docs/formats.md)
 
-./build/impact-cli --config examples/binary-orbit.ini \
-  --until 10000 --snapshot-every 20 --out runs/orbit
+### Legacy Qt viewer
 
-./build/impact-cli --help
-```
+The repository also contains the Qt/OpenGL viewer. Build it with `-DIMPACT_BUILD_GUI=ON` in a separate CMake build directory. It requires Qt 5.15 or Qt 6 with Widgets and OpenGL support. If needed, point `CMAKE_PREFIX_PATH` to the Qt installation. The legacy Mac bundle depends on installed Qt frameworks. The current verification run focused on the native Mac app and headless builds.
 
-`--particles` changes the approximate target count and rederives `h` and impact softening from the lattice spacing. Use explicit `h`/`softening` in an experiment file to study these independently. The actual target count is determined by the sphere/lattice intersection; the impactor adds particles. The orbit preset always has two point masses.
+## C++ library
 
-## Desktop workflow
-
-1. Choose an encounter, edit the initial conditions, and click **Build initial conditions**. Edits do not alter a running experiment.
-2. Use **Run**, **Pause**, or **Step**. The solver runs on a background worker; display rate does not determine physical timestep.
-3. Drag to orbit, Shift-drag to pan, scroll to zoom, and click a particle to inspect it. Color by body, density, internal energy, speed, or pressure. Scalar maps automatically rescale to the current frame; log maps use a `1e-12` lower display floor.
-4. **Record run** creates a new directory under the selected folder, logs every accepted step, and exports snapshots every 20 steps. Stop recording to flush the final state. **Export snapshot** saves the current state separately.
-5. Load `.ini` experiments or `.impact` checkpoints from the File menu. **Reset** returns to the active experiment's initial conditions or the loaded checkpoint. **Save config** saves the active experiment, excluding edits that have not been built.
-
-Keyboard: Space = run/pause, S = step, R = reset, F = reset camera. On small displays, scroll the left panel for data controls. Rendering uses sphere-like point sprites; their size is a display choice, not a physical particle boundary.
-
-## Data and library use
-
-Each batch run records settings/provenance, an initial checkpoint, a latest checkpoint, diagnostics, and snapshots. Open `frames.vtk.series` in ParaView, click **Apply**, then use points or a sphere glyph representation and select a physical scalar. All numerical data is in SI units. See [file formats and configuration](docs/formats.md).
+Link the `Impact::impact` CMake target. The solver supports fixed-smoothing-length density–energy SPH, ideal-gas and Tillotson-basalt equations of state, and Plummer-softened direct or Barnes–Hut gravity. Callers can supply custom particle sets, enable collisionless dynamics, and use the same checkpoint and export functions as the CLI.
 
 ```cpp
 #include <impact/io.hpp>
 
 int main() {
-    auto experiment = impact::preset("impact");
+    const auto experiment = impact::preset("impact");
     impact::Simulation simulation(
         experiment.solver,
         impact::makeScenario(experiment.scenario, experiment.solver));
@@ -100,45 +89,23 @@ int main() {
     while (simulation.time() < 120.0)
         simulation.step(120.0 - simulation.time());
 
-    impact::writeVtk(simulation, "final.vtk");
     impact::writeCheckpoint(simulation, "final.impact");
 }
 ```
 
-Pass your own `std::vector<impact::Particle>` to `Simulation` for custom initial conditions, unequal masses, mixed material IDs, or pure N-body experiments. Particle IDs must be unique; masses must be positive; specific internal energies must be nonnegative. Disable `SolverConfig::hydrodynamics` for collisionless dynamics. Each simulation owns its state; callers must synchronize access to a single instance.
+Use `add_subdirectory` or install the package and call `find_package(Impact CONFIG REQUIRED)`. See the [standalone consumer](examples/consumer) for a complete example.
 
-Use `add_subdirectory` and link `Impact::impact`, or install the library and consume its CMake package:
+## Validation and limits
 
-```sh
-cmake --install build --prefix "$PWD/build/install"
-cmake -S examples/consumer -B build/consumer \
-  -DCMAKE_PREFIX_PATH="$PWD/build/install"
-cmake --build build/consumer
-```
+| Area | What was verified |
+| --- | --- |
+| Native app | A Release build was exercised on Apple Silicon with macOS 27.3 and the macOS 27.2 SDK. Live checks covered run, pause, single-step, preset drafts and builds, experiment import, and particle lookup. Metal rendering and depth-aware picking were checked separately. |
+| Native bridge | `tests/macos/bridge-smoke.sh` exercised experiment round-trip, checkpoint reset after deletion of the source file, snapshot exports, and recording failure recovery. |
+| Core and CLI | All three CTest targets passed on Apple Silicon in Release and with AddressSanitizer and UndefinedBehaviorSanitizer. The default basalt run reached 120 seconds in 310 accepted steps with 2,258 particles and a normalized energy change of about `1.49e-5`. |
 
-```cmake
-find_package(Impact CONFIG REQUIRED)
-target_link_libraries(your_application PRIVATE Impact::impact)
-```
+- **Resolution can change the experiment.** The lowest allowed target setting produces a one-particle impactor with 75% less mass than the intended continuous sphere. Even the default spheres have free-surface density deficits. Spatial convergence and comparisons with measured impacts remain open.
+- **Physics runs on a single CPU thread.** Metal renders the viewport. Direct gravity is quadratic, and dense SPH neighborhoods can also take quadratic time and memory. Large accepted particle counts may be impractical.
+- **Recording writes several related files.** Native single-file exports are staged before replacement. A recording interrupted by a write failure can still leave its files at different frames.
+- **Platform and release coverage is limited.** The native target has a macOS 26 deployment minimum. Runtime checks on macOS 26 and Intel hardware, full VoiceOver testing, and a sweep of system appearance and accessibility settings remain open.
 
-## Validation and development
-
-See [the validation record](docs/validation.md) for tests, measured errors, and unresolved scientific validation. Run the numerical executable directly for measurements:
-
-```sh
-./build/impact-tests
-cmake -S . -B build-sanitize -DCMAKE_BUILD_TYPE=Debug \
-  -DIMPACT_BUILD_GUI=OFF -DIMPACT_SANITIZE=ON
-cmake --build build-sanitize --parallel
-ctest --test-dir build-sanitize --output-on-failure
-```
-
-On a desktop with a working OpenGL session, the GUI can test itself and save screenshots:
-
-```sh
-./build/impact-lab.app/Contents/MacOS/impact-lab --smoke-test build/gui-check
-```
-
-The solver is single-threaded CPU code. GPU rendering is separate from physics. Direct gravity is O(N²); tree gravity and neighbor search normally scale better, but dense coincident clusters can still approach quadratic work. Start with a few thousand particles. Large production planetary-impact studies will need adaptive resolution, equilibrium preparation, stronger material models, parallelism, and additional benchmarks.
-
-Source layout: `include/impact` is the public API, `src` implements physics and I/O, `app` contains the CLI/GUI, `tests` contains verification, and `examples` contains experiments and a standalone library consumer.
+[Full code and implementation audit](docs/code-audit.md) · [Numerical assumptions](docs/numerics.md) · [Test results](docs/validation.md)

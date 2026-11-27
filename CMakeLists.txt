@@ -1,7 +1,12 @@
 cmake_minimum_required(VERSION 3.21)
 project(ImpactLab VERSION 0.1.0 LANGUAGES CXX)
 
-option(IMPACT_BUILD_GUI "Build the Qt desktop application" ON)
+if(APPLE)
+    set(IMPACT_QT_DEFAULT OFF)
+else()
+    set(IMPACT_QT_DEFAULT ON)
+endif()
+option(IMPACT_BUILD_GUI "Build the legacy Qt desktop application" ${IMPACT_QT_DEFAULT})
 option(IMPACT_BUILD_TESTS "Build numerical and integration tests" ON)
 option(IMPACT_SANITIZE "Enable address and undefined behavior sanitizers" OFF)
 set(CMAKE_CXX_STANDARD 20)

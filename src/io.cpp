@@ -105,6 +105,7 @@ void writeExperiment(const Experiment& e,const std::filesystem::path& path) {
      <<"\nimpact_parameter="<<c.impactParameter<<"\nseparation="<<c.separation
      <<"\ninternal_energy="<<c.internalEnergy<<"\nmaterial="<<materialName(c.material)<<'\n';
     solverOut(s,e.solver);
+    s.close();
 }
 void writeCsv(const Simulation& sim,const std::filesystem::path& path) {
     auto s=output(path);
@@ -114,6 +115,7 @@ void writeCsv(const Simulation& sim,const std::filesystem::path& path) {
          <<p.position.x<<','<<p.position.y<<','<<p.position.z<<','<<p.velocity.x<<','<<p.velocity.y<<','<<p.velocity.z<<','
          <<p.mass<<','<<p.density<<','<<p.pressure<<','<<p.internalEnergy<<','<<sim.config().smoothingLength<<','
          <<p.acceleration.x<<','<<p.acceleration.y<<','<<p.acceleration.z<<','<<p.potential<<','<<p.soundSpeed<<'\n';
+    s.close();
 }
 void writeVtk(const Simulation& sim,const std::filesystem::path& path) {
     auto s=output(path); const auto& ps=sim.particles(); const auto n=ps.size();
@@ -137,13 +139,15 @@ void writeVtk(const Simulation& sim,const std::filesystem::path& path) {
     scalar("potential_J_kg",[](const Particle& p){return p.potential;});
     scalar("sound_speed_m_s",[](const Particle& p){return p.soundSpeed;});
     scalar("smoothing_length_m",[&](const Particle&){return sim.config().smoothingLength;});
+    s.close();
 }
 void writeCheckpoint(const Simulation& sim,const std::filesystem::path& path) {
     const auto temporary=std::filesystem::path(path.string()+".tmp");
     { auto s=output(temporary); s<<"IMPACT_CHECKPOINT 1\n"; solverOut(s,sim.config());
       s<<"STATE\n"<<sim.time()<<' '<<sim.stepCount()<<' '<<sim.particles().size()<<'\n';
       for(const auto& p:sim.particles()) s<<p.id<<' '<<p.body<<' '<<static_cast<int>(p.material)<<' '
-          <<p.mass<<' '<<p.internalEnergy<<' '<<p.position<<' '<<p.velocity<<'\n'; }
+          <<p.mass<<' '<<p.internalEnergy<<' '<<p.position<<' '<<p.velocity<<'\n';
+      s.close(); }
     // Replace via rename on POSIX; on Windows remove the previous checkpoint first.
 #ifdef _WIN32
     std::filesystem::remove(path);
@@ -203,6 +207,7 @@ void RunWriter::snapshot(const Simulation& sim) {
             s<<(i+1<frames_.size()?",\n":"\n");
         }
         s<<"]}\n";
+        s.close();
     }
     writeCheckpoint(sim,directory_/"latest.impact");
 }

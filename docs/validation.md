@@ -44,9 +44,9 @@ Command:
 
 This sampled 2,258 total particles and completed 310 accepted steps to exactly 120 s, including contact and subsequent evolution. The final normalized energy change `(E−E₀)/(K₀+U₀+|W₀|)` was **1.4861e-5**, about **0.00149%**. The measured integration/export loop took approximately 4.45 wall seconds on this machine; this is an observation, not a portable performance guarantee. Tree gravity was used, so its potential-energy and momentum errors are part of the result.
 
-## Desktop verification
+## Legacy Qt desktop verification
 
-The native macOS application was launched against a real window server. Its smoke test verified a valid OpenGL context and compiled shaders, recorded a run, started and paused the worker, confirmed accepted steps, switched scalar coloring, exported CSV/VTK/checkpoint state, exercised single-step/reset/checkpoint loading, captured the workspace and framebuffer, and exited successfully. The workspace screenshot was visually inspected for layout, particles, reference grid, scalar legend, units, and conservation plot. An OpenGL-context destruction issue found during this test was fixed and the test rerun.
+The Qt macOS application was launched against a real window server. Its smoke test verified a valid OpenGL context and compiled shaders, recorded a run, started and paused the worker, confirmed accepted steps, switched scalar coloring, exported CSV/VTK/checkpoint state, exercised single-step/reset/checkpoint loading, captured the workspace and framebuffer, and exited successfully. The workspace screenshot was visually inspected for layout, particles, reference grid, scalar legend, units, and conservation plot. An OpenGL-context destruction issue found during this test was fixed and the test rerun.
 
 The desktop requires a graphical OpenGL session. The numerical and CLI tests run without one. GUI smoke tests are opt-in rather than part of default headless CTest.
 

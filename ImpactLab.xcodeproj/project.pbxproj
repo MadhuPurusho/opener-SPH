@@ -1,0 +1,398 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		337C49AEEF6A05170C2BB1B6 /* ImpactBridge.mm in Sources */ = {isa = PBXBuildFile; fileRef = 36351BCD75789617ADC269B0 /* ImpactBridge.mm */; };
+		607C6C80A70678CA1F735C47 /* gravity.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 283D1D99BFD11546C53FC766 /* gravity.cpp */; };
+		80AF08B246975A9143EE33AA /* LabModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30FD7DABE075C6B45B75A5BC /* LabModel.swift */; };
+		9A30F671946AFD3BD7644932 /* simulation.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1075C012393DBCB5C41B42F9 /* simulation.cpp */; };
+		ABE2371C0BA675BAFBCA852C /* LabWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AD194E1CF511F0FE8620E60 /* LabWorkspace.swift */; };
+		BCA1437A538A3EA7B0E2094B /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B8C7D8346F81EDDF3367C5E5 /* Cocoa.framework */; };
+		BEA1822F056D1662C70522A3 /* ImpactLabApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52718E63F5B1B03D10384C98 /* ImpactLabApp.swift */; };
+		CC77277571840EB4889FE9C0 /* io.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9D1DA3B14EF68F2A49B81267 /* io.cpp */; };
+		D1D965A8FDEBD3BEB8F0C630 /* ParticleViewport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 935A541BE749C43FA7D0E2C9 /* ParticleViewport.swift */; };
+		D6943E9395290D67EE2A9339 /* scenario.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 3DA3B8B239FD7C945FF73742 /* scenario.cpp */; };
+		F2688F9FECD7065918F480CD /* eos.cpp in Sources */ = {isa = PBXBuildFile; fileRef = CB614C700669037D35AC2E77 /* eos.cpp */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0AD194E1CF511F0FE8620E60 /* LabWorkspace.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LabWorkspace.swift; sourceTree = "<group>"; };
+		0E509F7D3FBE9A747FF61927 /* ImpactBridge.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = ImpactBridge.h; sourceTree = "<group>"; };
+		1075C012393DBCB5C41B42F9 /* simulation.cpp */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.cpp; path = simulation.cpp; sourceTree = "<group>"; };
+		283D1D99BFD11546C53FC766 /* gravity.cpp */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.cpp; path = gravity.cpp; sourceTree = "<group>"; };
+		30FD7DABE075C6B45B75A5BC /* LabModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LabModel.swift; sourceTree = "<group>"; };
+		36351BCD75789617ADC269B0 /* ImpactBridge.mm */ = {isa = PBXFileReference; includeInIndex = 1; path = ImpactBridge.mm; sourceTree = "<group>"; };
+		3DA3B8B239FD7C945FF73742 /* scenario.cpp */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.cpp; path = scenario.cpp; sourceTree = "<group>"; };
+		52718E63F5B1B03D10384C98 /* ImpactLabApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ImpactLabApp.swift; sourceTree = "<group>"; };
+		935A541BE749C43FA7D0E2C9 /* ParticleViewport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ParticleViewport.swift; sourceTree = "<group>"; };
+		9D1DA3B14EF68F2A49B81267 /* io.cpp */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.cpp; path = io.cpp; sourceTree = "<group>"; };
+		A8505E0163D4D5F94023530B /* Impact Lab.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Impact Lab.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		B8C7D8346F81EDDF3367C5E5 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = System/Library/Frameworks/Cocoa.framework; sourceTree = SDKROOT; };
+		CB614C700669037D35AC2E77 /* eos.cpp */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.cpp; path = eos.cpp; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		491E031A0A93C8E1709FF66A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BCA1437A538A3EA7B0E2094B /* Cocoa.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0F4D611CF20E96A20303FB30 /* Simulation Core */ = {
+			isa = PBXGroup;
+			children = (
+				CB614C700669037D35AC2E77 /* eos.cpp */,
+				283D1D99BFD11546C53FC766 /* gravity.cpp */,
+				1075C012393DBCB5C41B42F9 /* simulation.cpp */,
+				3DA3B8B239FD7C945FF73742 /* scenario.cpp */,
+				9D1DA3B14EF68F2A49B81267 /* io.cpp */,
+			);
+			name = "Simulation Core";
+			path = src;
+			sourceTree = "<group>";
+		};
+		0FA69CAC4E5338C71F481334 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A8505E0163D4D5F94023530B /* Impact Lab.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		5A0C80B0B0AA097B7D442757 = {
+			isa = PBXGroup;
+			children = (
+				0FA69CAC4E5338C71F481334 /* Products */,
+				6984F79CE6EB596952F0EC1B /* Frameworks */,
+				D29F03E595199F41BE471719 /* macOS */,
+				0F4D611CF20E96A20303FB30 /* Simulation Core */,
+			);
+			sourceTree = "<group>";
+		};
+		6984F79CE6EB596952F0EC1B /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				C9382018F40D320EEA111357 /* OS X */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		C9382018F40D320EEA111357 /* OS X */ = {
+			isa = PBXGroup;
+			children = (
+				B8C7D8346F81EDDF3367C5E5 /* Cocoa.framework */,
+			);
+			name = "OS X";
+			sourceTree = "<group>";
+		};
+		D29F03E595199F41BE471719 /* macOS */ = {
+			isa = PBXGroup;
+			children = (
+				52718E63F5B1B03D10384C98 /* ImpactLabApp.swift */,
+				30FD7DABE075C6B45B75A5BC /* LabModel.swift */,
+				0AD194E1CF511F0FE8620E60 /* LabWorkspace.swift */,
+				935A541BE749C43FA7D0E2C9 /* ParticleViewport.swift */,
+				FC668D12F8BAE792F50B4E78 /* Bridge */,
+			);
+			name = macOS;
+			path = app/macos;
+			sourceTree = "<group>";
+		};
+		FC668D12F8BAE792F50B4E78 /* Bridge */ = {
+			isa = PBXGroup;
+			children = (
+				0E509F7D3FBE9A747FF61927 /* ImpactBridge.h */,
+				36351BCD75789617ADC269B0 /* ImpactBridge.mm */,
+			);
+			name = Bridge;
+			path = Bridge;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		1CCCB62396D99D35850345B9 /* Impact Lab */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9235EAD90250135E0FA60557 /* Build configuration list for PBXNativeTarget "Impact Lab" */;
+			buildPhases = (
+				BE5B07109AAC398FEEFC8E84 /* Sources */,
+				491E031A0A93C8E1709FF66A /* Frameworks */,
+				543E8C5577E2F23393D26052 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "Impact Lab";
+			productName = "Impact Lab";
+			productReference = A8505E0163D4D5F94023530B /* Impact Lab.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		FC7C1326497A87AD02844CF5 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 68E03707E70E625330C25E00 /* Build configuration list for PBXProject "ImpactLab" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 5A0C80B0B0AA097B7D442757;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 100;
+			productRefGroup = 0FA69CAC4E5338C71F481334 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				1CCCB62396D99D35850345B9 /* Impact Lab */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		543E8C5577E2F23393D26052 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		BE5B07109AAC398FEEFC8E84 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BEA1822F056D1662C70522A3 /* ImpactLabApp.swift in Sources */,
+				80AF08B246975A9143EE33AA /* LabModel.swift in Sources */,
+				ABE2371C0BA675BAFBCA852C /* LabWorkspace.swift in Sources */,
+				D1D965A8FDEBD3BEB8F0C630 /* ParticleViewport.swift in Sources */,
+				337C49AEEF6A05170C2BB1B6 /* ImpactBridge.mm in Sources */,
+				F2688F9FECD7065918F480CD /* eos.cpp in Sources */,
+				607C6C80A70678CA1F735C47 /* gravity.cpp in Sources */,
+				9A30F671946AFD3BD7644932 /* simulation.cpp in Sources */,
+				D6943E9395290D67EE2A9339 /* scenario.cpp in Sources */,
+				CC77277571840EB4889FE9C0 /* io.cpp in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		39ED7E9F81C436C6D5603BC6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		6C5C785B7817A5EEC11A60F6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"IMPACT_VERSION=\\\"0.1.0\\\"",
+				);
+				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/include";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
+				INFOPLIST_KEY_NSHighResolutionCapable = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.impactlab.desktop;
+				SDKROOT = macosx;
+				SWIFT_OBJC_BRIDGING_HEADER = app/macos/Bridge/ImpactBridge.h;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		936973090A38386DA0CAB0A1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		DED17D06A69EDF4EE3F0D8B3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"IMPACT_VERSION=\\\"0.1.0\\\"",
+				);
+				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/include";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
+				INFOPLIST_KEY_NSHighResolutionCapable = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.impactlab.desktop;
+				SDKROOT = macosx;
+				SWIFT_OBJC_BRIDGING_HEADER = app/macos/Bridge/ImpactBridge.h;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		68E03707E70E625330C25E00 /* Build configuration list for PBXProject "ImpactLab" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				39ED7E9F81C436C6D5603BC6 /* Debug */,
+				936973090A38386DA0CAB0A1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		9235EAD90250135E0FA60557 /* Build configuration list for PBXNativeTarget "Impact Lab" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6C5C785B7817A5EEC11A60F6 /* Release */,
+				DED17D06A69EDF4EE3F0D8B3 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = FC7C1326497A87AD02844CF5 /* Project object */;
+}
